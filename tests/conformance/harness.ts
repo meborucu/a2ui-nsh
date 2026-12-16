@@ -53,7 +53,7 @@ function errorMessage(err: unknown): string {
 
 /**
  * Reads the suites and writes the manifest from the outer `nsh test` VM.
- * Measured for `platform.os` on `nsh 0.9.0` (2026-12-16) and for
+ * Measured for `platform.os` on `nsh 0.10.0` (2026-12-16) and for
  * `fs/promises` and `process.env` on `nsh 0.7.2` (2026-11-27): the outer
  * test VM reports
  * `platform.os === "ios"`; its `fs/promises` reads, lists, checks and writes

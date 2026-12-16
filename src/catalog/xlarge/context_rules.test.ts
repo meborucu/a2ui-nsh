@@ -212,7 +212,7 @@ describe("xlarge renderer option rules", () => {
   });
 
   test("terminal follows platform.idiom until an explicit value wins", () => {
-    // nsh 0.9.0 runs the headless test VM as iOS, whose idiom is "phone".
+    // nsh 0.10.0 runs the headless test VM as iOS, whose idiom is "phone".
     expect(platform.idiom).toBe("phone");
     expect(resolveXlargeOptions().terminal).toBe(false);
     expect(resolveXlargeOptions({ terminal: true }).terminal).toBe(true);

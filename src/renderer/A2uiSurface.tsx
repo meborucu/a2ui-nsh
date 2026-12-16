@@ -1,5 +1,5 @@
 /**
- * Top-level Native Shell (`nsh 0.9.0`) renderer shell for A2UI v1.0 surfaces.
+ * Top-level Native Shell (`nsh 0.10.0`) renderer shell for A2UI v1.0 surfaces.
  *
  * Reads the T8 `SurfaceSignalStore` directly, dispatches each resolved
  * `ComponentNode` through `ComponentRegistry` keyed by `node.id` so scalar

@@ -1,11 +1,11 @@
 /**
- * A2UI Basic Catalog v1 `List` collection component on Native Shell (`nsh 0.9.0`).
+ * A2UI Basic Catalog v1 `List` collection component on Native Shell (`nsh 0.10.0`).
  *
  * Vertical lists render via `nsh`'s native virtualized `<List viewport="parent">`
  * with `keyExtractor={(child) => child.id}` so only cells near the viewport exist
  * while surviving template-repeater rows preserve view identity.
  *
- * Horizontal lists render via `<Scroll horizontal>`: measured on `nsh 0.9.0`
+ * Horizontal lists render via `<Scroll horizontal>`: measured on `nsh 0.10.0`
  * (2026-12-16), its `<List horizontal>` still cannot auto-size its cross-axis
  * height without an explicit fixed height (Spec 001 §3 Gap #8): headless, a list of
  * three 60x40 cells lays out 0 high and mounts no cell, while `<Scroll

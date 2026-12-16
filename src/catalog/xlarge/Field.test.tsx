@@ -277,7 +277,7 @@ describe("xlarge catalog Field", () => {
       ),
     );
     expect(reportedErrors(app)).toEqual([]);
-    // nsh 0.9 opens an empty listbox that covers the other triggers until Escape closes it.
+    // nsh 0.10 opens an empty listbox that covers the other triggers until Escape closes it.
     await app.press("id:s_fld_options_empty:empty:trigger");
     expect(app.texts()).not.toContain("Open");
     await app.keyboard.press("Escape");

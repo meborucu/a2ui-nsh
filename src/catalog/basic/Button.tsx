@@ -1,5 +1,5 @@
 /**
- * A2UI Basic Catalog v1 `Button` component on Native Shell (`nsh 0.9.0`).
+ * A2UI Basic Catalog v1 `Button` component on Native Shell (`nsh 0.10.0`).
  *
  * Wraps `nsh/base` `<Button>` with `default` / `primary` / `borderless`
  * variants, `@checks` disabled-on-error semantics (warnings and info stay

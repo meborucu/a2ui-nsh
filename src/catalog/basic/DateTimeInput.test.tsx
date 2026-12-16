@@ -191,7 +191,7 @@ describe("Basic Catalog DateTimeInput", () => {
 
     // TimeField receives min "08:00" natively: a minute step down from 08:00
     // stays on 08:00. Without the native bound it wraps to the in-range 08:59
-    // (measured on nsh 0.9.0), which the write clamp alone would let through.
+    // (measured on nsh 0.10.0), which the write clamp alone would let through.
     await app.press("id:s_dt_time:time_only:time:minute");
     await app.keyboard.press("down");
     expect(app.shows("text:Time: 08:59")).toBe(false);

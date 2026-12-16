@@ -1,5 +1,5 @@
 /**
- * A2UI Basic Catalog v1 `Video` component on Native Shell (`nsh 0.9.0`).
+ * A2UI Basic Catalog v1 `Video` component on Native Shell (`nsh 0.10.0`).
  *
  * Wraps `nsh` `<Video>` with `sanitizeMediaUrl()` on `url` and optional
  * `posterUrl`, paused-by-default playback (`paused={true}`, `controls={true}`

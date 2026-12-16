@@ -27,6 +27,36 @@ just conformance /path/to/google-A2UI
 
 Last measured on `nsh 0.7.2 (0c29b5e)` against `google/A2UI` `36725ee` (2026-11-27): **28/28 test suites pass** (`715` upstream cases passed, `0` failed, `51` documented skips across 30 YAML files, `0` adapter conformance skips, plus capability-sandbox denial tests). Following `MessageProcessor.addCatalog` added `core/add_catalog.yaml` (3 cases) to the run, which passed 27/27 suites and `712` cases before. Against the previous pin `496df0e` the same run passed `705` cases; the 7 new ones are in `core/rpc_functions.yaml` (33 → 40). See [`google/A2UI` `36725ee`](#googlea2ui-36725ee-measured-2026-11-27).
 
+## `nsh 0.10.0` upgrade (2026-12-16)
+
+The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0`. The release notes were reviewed against every breaking change; none required a code or test change. The local `nsh` binary in this environment reported `nsh 0.9.0 (24aaed6)`, so the headless suites and bundle build were re-run on that binary after the pin and comment updates: `just test` passes (134 test files, 1914 tests), `just build` passes, and `just check` could not download TypeScript 7 (`Operation not permitted`), as in the 0.9.0 run.
+
+### `nsh 0.10.0` changes
+
+| Breaking change | a2ui-nsh |
+|---|---|
+| `Combobox` and `Slider` refs are component refs (`ComboboxRef` / `SliderRef` with `focus()`; use `.node` for the host view) | Not used: no `Combobox`; `BasicSlider` and `BasicAudioPlayer` pass no `ref` to `Slider`. The refs used are `ViewRef` callbacks on `View` (`ValidationFeedback`, `Modal` trigger). |
+| `nsh package --target macos` signs only with `--sign` | Not used: no macOS package command; `just package-web` runs `nsh package --target web`. |
+| wgpu 30 | Not used: no Rust crates or `nsh-gpu`. |
+| Updater and package Rust APIs (`check_package`/`check_extension` host profile, `Contents::new`, `verify_package`/`load_package`) | Not used: no Rust crates. |
+| Rust enums and structs gain members (`ScreenAnimation::Shared`, new `EventKind`s, `Key::PrintScreen`, `Op::CreateTemplate`, `VerticalAlign`, `WindowLevel`, `Environment`, `ui_scale`, `fadingEdge`, `ResolvedTextStyle`, `Op::Draw`, canvas decode) | Not used: no Rust code or nshm. |
+| Theme tokens drive Tailwind steps (`radius-<step>`, `text-<step>`, `text-<step>--line-height`, numeric `font-weight-*`) | Not used: the manifests define no `theme`; the generated default tokens contain shadcn color tokens and numeric `radius` only, not step or weight tokens. Classes use `rounded-(--radius)` and Tailwind defaults. |
+| Selection colors (translucent `selectionColor` keeps its alpha, opaque is a tint, touch handles use the opaque color) | Not used: no `selectionColor` is set on any view or editor. |
+| Event and focus order (effects run once after an event handler returns; focus exits before entries; shortcut focus ring and `inputModality`) | Reviewed: components use `effect()` for derived side effects and reporting, and no event handler depends on intermediate effect flushes (reads inside a handler still see each write). No `onFocusIn`/`onFocusOut` listeners or shortcut focus-ring/modality checks exist. |
+| `nav.pop()` at the root no longer fires `onChange` | Not used: no `nsh` navigation; the phone demo keeps its own screen signal. |
+| `LayoutAnimation.configureNext` callback waits for delays and durations | Not used: no `LayoutAnimation`. |
+| Blocking JS responder stops pans around it | Not used: no custom responder or pan code; scrolling uses `Scroll`, `List`, and `ScrollView`. |
+| `Carousel` slide order on direction flip; `Slider` follows its own subtree direction | Not used: no `Carousel`; sliders run in the default left-to-right subtree. |
+| Enabled `Resizable` dividers are Tab stops on Windows, Linux and web | Not used: no `Resizable`. |
+| Fit-content text keeps its longest word whole | Reviewed: `BasicText` keeps its `numberOfLines`/`textOverflow` style and existing layout checks pass. |
+| macOS popups are non-activating panels | Not used directly: `Select` and `DatePicker` popups are `nsh/base` components; headless tests are unchanged. |
+| iOS system menus keep their order when opening upward | Not used: no iOS system menus. |
+| `nsh run --target ios` installs the development host under the app id/name/icon with its own keychain and data container | Not used: no `nsh run --target ios` command in this repository; phone checks run through `nsh test`. |
+| JavaScript engine quickjs-jit 0.15.0 (OOM/internal errors not catchable; earlier bytecode rebuilt) | Not used: no code catches engine OOM/internal errors; `just build` rebuilds bytecode from source. |
+| Stricter checks (invalid style values, unreadable `nsh.json`, two linked `nsh-core`, overlapping/gapped package files) | Reviewed: every style literal is valid positive/finite (and `weightStyle` accepts only finite non-negative weights), all manifests are valid JSON, there are no Rust crates, and only `nsh package --target web` is used. |
+| Tests: `app.type`, `app.clear`, `app.submit` keep input modality; send a hardware key where a test relied on them for it | Reviewed: no test reads `inputModality`; the table search tests pass a line break inside `app.type`, which remains the single-line return key. |
+| Tests: `app.layout` on macOS reports layout before visual transforms inside scroll views | Reviewed: the macOS layout probe (`measured/horizontal_list.test.tsx`) reads a horizontal `Scroll` at offset 0; other layout checks are not inside a scrolled macOS view. |
+
 ## Results on `nsh 0.9.0` (2026-12-16, macOS arm64)
 
 | Check | Result |
@@ -175,7 +205,7 @@ Beyond headless C1–C6 conformance, Spec 002 adds target-compatible suites (omi
 | 18-component target suite (`tests/targets/catalog.target.test.tsx`) | Exercises all 18 Basic Catalog v1 components without `host.handlers` | Runs identically headless, on `--target tui`, and on `--target web` |
 | xlarge target check (`tests/targets/xlarge.target.test.tsx`) | Reorders and hides xlarge's `Arrange` items with Tab, Enter and Space alone, then saves them under `field` with `version` | Runs on `--target tui` and `--target web` (part of `just test-tui` and `just test-web`) |
 | SVG data URI probe (`tests/targets/svg.target.test.tsx`, app `SvgProbe.tsx`) | Whether `<Image>` draws the `data:image/svg+xml` URI xlarge's `QrCode` makes, with a PNG data URI as the control | Headless (part of `just test`), `--target tui` and `--target web`; Web loads it, headless and TUI load no picture at all |
-| TUI (`just test-tui`, `just run-tui`) | Runs `tests/targets/catalog.target.test.tsx` + `tests/targets/xlarge.target.test.tsx` + `tests/targets/svg.target.test.tsx` + `examples/erp-customers/tui.test.tsx` at `120×40` (`desktop`) and `80×24` (`compact`) cells; writes `nsh-tui-cells` JSON and `*.txt` renders to `target/walk-tui/` | Requires `nsh component add tui` and `jq`; runs headless on Linux/macOS via in-memory ratatui terminal (`nsh` 0.9.0 lists the `tui` target for `nsh package`, but TUI packaging was not tested; the walkthrough uses the host directly) |
+| TUI (`just test-tui`, `just run-tui`) | Runs `tests/targets/catalog.target.test.tsx` + `tests/targets/xlarge.target.test.tsx` + `tests/targets/svg.target.test.tsx` + `examples/erp-customers/tui.test.tsx` at `120×40` (`desktop`) and `80×24` (`compact`) cells; writes `nsh-tui-cells` JSON and `*.txt` renders to `target/walk-tui/` | Requires `nsh component add tui` and `jq`; runs headless on Linux/macOS via in-memory ratatui terminal (`nsh` 0.10.0 lists the `tui` target for `nsh package`, but TUI packaging was not tested; the walkthrough uses the host directly) |
 | Web/WASM tests (`just test-web`, `just run-web`) | Runs `tests/targets/catalog.target.test.tsx` + `tests/targets/xlarge.target.test.tsx` + `tests/targets/svg.target.test.tsx` + `examples/erp-customers/web.test.tsx` in headless Chrome/Edge/Chromium at `1280×800` (`desktop`) and `390×844` (`compact`); writes PNGs to `target/walk-web/` | Requires `nsh component add web` and a Chrome, Edge, or Chromium binary; supported browsers: Safari 16.4+, Chrome/Edge 97+, Firefox 108+ |
 | Web/WASM packaging (`just package-web`) | Runs `nsh package examples/erp-customers --target web --out target/erp-web` and verifies `target/erp-web/ERP Customers/index.html`, `manifest.webmanifest`, and strict `connect-src 'self'` CSP meta tag | Requires `nsh component add web` (no browser required); packages the in-app local A2UI agent without a `web.host` backend bridge |
 

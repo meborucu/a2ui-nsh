@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Runs on `nsh` 0.10.0 (was 0.9.0): every pin, install line, CI workflow, docs, and source version comments move to 0.10.0, and `docs/upstream.toml` records it measured on `nsh` 0.10.0, 2026-12-16. Every v0.10.0 breaking change was reviewed: no `Combobox`, no `ref` on `Slider`, no macOS `nsh package` command, no Rust crates or updater/package APIs, no custom theme tokens in the manifests, no `selectionColor`, no `nsh` navigation, no `LayoutAnimation`, custom pan responder, `Carousel`, or `Resizable`, no focus enter/exit listeners or `inputModality` checks, valid finite style values, readable manifests, no `nsh-core` linkage, and no packaging file overlap. The only test-driver changes (`app.type`/`app.clear`/`app.submit` keeping input modality and macOS `app.layout` before scroll-view transforms) do not affect the existing tests. `docs/conformance.md` records the full review. No product code or test needed changing. The local `nsh` binary reported 0.9.0 (`24aaed6`); `just test` (134 test files, 1914 tests) and `just build` pass on it, while `just check` could not download TypeScript 7 here and `just conformance` needs the absent `google/A2UI` checkout.
 - Runs on `nsh` 0.9.0 (was 0.7.2): every pin, install line, CI workflow,
   docs, and source version comments move to 0.9.0, and `docs/upstream.toml`
   records it measured on `nsh` 0.9.0 (24aaed6), 2026-12-16. The measured

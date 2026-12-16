@@ -1,11 +1,11 @@
 /**
  * Accessibility plumbing from A2UI v1.0 `@accessibility` attributes to
- * Native Shell (`nsh 0.9.0`) views and `nsh/base` wrappers.
+ * Native Shell (`nsh 0.10.0`) views and `nsh/base` wrappers.
  *
  * 1. The view accessibility keys (`accessibilityLabel`,
  *    `accessibilityDescription`, `accessibilityElementsHidden`, `role`,
  *    `accessibilityLiveRegion`) already exist in `nsh 0.8.0`, and
- *    `ComponentHostProps` carries them in `nsh 0.9.0`.
+ *    `ComponentHostProps` carries them in `nsh 0.10.0`.
  *    `measured/host_a11y.test.tsx` checks only the default role, label,
  *    description and hiding of a `Button`; it never sets a custom role or
  *    live region. The transparent `<View>` wrappers stay in this move to
@@ -24,7 +24,7 @@ import {
   type Accessor,
 } from "nsh";
 
-/** `nsh`'s `accessibilityLiveRegion` view prop value (`nsh 0.9.0` `HostProps`). */
+/** `nsh`'s `accessibilityLiveRegion` view prop value (`nsh 0.10.0` `HostProps`). */
 export type NativeLiveRegion = "none" | "polite" | "assertive";
 
 /** `nsh`'s `announce()`: says a message to assistive technology on every target. */
@@ -41,7 +41,7 @@ export interface ResolvedAccessibility {
   readonly hidden?: boolean;
 }
 
-/** Semantic role mirrored in `AccessibilitySnapshot` (`nsh 0.9.0` `AccessibilityRole` includes `"textbox"`). */
+/** Semantic role mirrored in `AccessibilitySnapshot` (`nsh 0.10.0` `AccessibilityRole` includes `"textbox"`). */
 export type SnapshotAccessibilityRole = AccessibilityRole;
 
 /** Options controlling how component defaults merge with explicit `@accessibility`. */
@@ -64,7 +64,7 @@ export interface AccessibilityOptions {
   readonly decorativeByDefault?: boolean;
 }
 
-/** Subset of `nsh 0.9.0` `ViewProps` carrying native accessibility metadata. */
+/** Subset of `nsh 0.10.0` `ViewProps` carrying native accessibility metadata. */
 export interface ViewAccessibilityProps {
   readonly role?: AccessibilityRole;
   readonly accessibilityLabel?: string;
@@ -76,7 +76,7 @@ export interface ViewAccessibilityProps {
 
 /**
  * Typed accessibility mirror snapshot for headless tests (Spec 001 §3 Gap #3:
- * `nsh/test` 0.9.0 `app.accessibility()` reports role, label and description,
+ * `nsh/test` 0.10.0 `app.accessibility()` reports role, label and description,
  * but not live regions or `accessibilityElementsHidden`).
  */
 export interface AccessibilitySnapshot {
@@ -175,7 +175,7 @@ export function resolveEffectiveRole(
 }
 
 /**
- * Builds native `nsh 0.9.0` accessibility props for primitive elements
+ * Builds native `nsh 0.10.0` accessibility props for primitive elements
  * (`<View>`, `<Text>`, `<Image>`, `<Canvas>`).
  */
 export function buildViewAccessibilityProps(
@@ -205,7 +205,7 @@ export function buildViewAccessibilityProps(
 
 /**
  * Returns true when an `nsh/base` component requires a transparent `<View>`
- * wrapper for accessibility attributes (kept from `nsh` 0.7.2; 0.9.0 hosts
+ * wrapper for accessibility attributes (kept from `nsh` 0.7.2; 0.10.0 hosts
  * accept the props directly, but callers stay unchanged in this move).
  */
 export function needsAccessibilityWrapper(
@@ -255,7 +255,7 @@ export interface LiveRegionReading {
 }
 
 /**
- * Live-region support by platform, as measured on `nsh 0.7.0` (0.9.0
+ * Live-region support by platform, as measured on `nsh 0.7.0` (0.10.0
  * types still export `announce` and the plain prop): Android, macOS, Windows,
  * Linux and the web read `accessibilityLiveRegion` changes; iOS and the
  * terminal (`idiom === "terminal"`) do not. macOS and the web read an alert

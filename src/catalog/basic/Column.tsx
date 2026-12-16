@@ -1,5 +1,5 @@
 /**
- * A2UI Basic Catalog v1 `Column` layout component on Native Shell (`nsh 0.9.0`).
+ * A2UI Basic Catalog v1 `Column` layout component on Native Shell (`nsh 0.10.0`).
  *
  * Arranges static or template-repeated child `ComponentNode`s vertically,
  * preserving surviving child view identity via `key={(child) => child.id}`.

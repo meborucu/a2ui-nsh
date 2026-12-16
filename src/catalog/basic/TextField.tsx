@@ -1,5 +1,5 @@
 /**
- * A2UI Basic Catalog v1 `TextField` component on Native Shell (`nsh 0.9.0`).
+ * A2UI Basic Catalog v1 `TextField` component on Native Shell (`nsh 0.10.0`).
  *
  * Uses `nsh/base` `<Input>` supporting `shortText`, `longText` (`multiline`),
  * `number` (`decimal-pad`), and `obscured` (`masked`), batched two-way `@path`

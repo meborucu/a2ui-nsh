@@ -1,5 +1,5 @@
 /**
- * A2UI Basic Catalog v1 `ChoicePicker` component on Native Shell (`nsh 0.9.0`).
+ * A2UI Basic Catalog v1 `ChoicePicker` component on Native Shell (`nsh 0.10.0`).
  *
  * Maps every combination of `variant` (`mutuallyExclusive` | `multipleSelection`),
  * `displayStyle` (`checkbox` | `chips`), and `filterable` onto accessible
