@@ -5,6 +5,8 @@ import {
   formatSliderDisplayValue,
   resolveSliderBounds,
   resolveSliderStep,
+  sliderEventNumber,
+  sliderValueHandlers,
 } from "./Slider";
 
 const HARNESS = "../../renderer/test_harness.tsx";
@@ -300,5 +302,21 @@ describe("Basic Catalog Slider", () => {
       hidden: false,
       role: "adjustable",
     });
+  });
+
+  test("reports values from onChange and from onChangeEnd alone", () => {
+    // On nsh 0.10.0's web runtime a drag reaches nsh/base Slider's
+    // onChangeEnd but never its onChange: both must write the value.
+    const seen: number[] = [];
+    const handlers = sliderValueHandlers((raw) => {
+      seen.push(raw);
+    });
+    handlers.onChangeEnd({ value: 47 });
+    expect(seen).toEqual([47]);
+    handlers.onChange({ value: 30 });
+    handlers.onChangeEnd({ value: [10, 45] });
+    expect(seen).toEqual([47, 30, 45]);
+    expect(sliderEventNumber(12)).toBe(12);
+    expect(sliderEventNumber([5, 20])).toBe(20);
   });
 });
