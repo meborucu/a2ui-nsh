@@ -1,5 +1,5 @@
 # Upstream dependencies and reference repositories watched by `just upstream`.
-# measured on nsh 0.10.0, 2026-12-16.
+# measured on nsh 0.10.0 (138a434), 2026-12-17.
 
 [[watch]]
 name = "nsh"

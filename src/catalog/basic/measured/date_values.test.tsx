@@ -1,5 +1,5 @@
 /**
- * Measured on `nsh 0.10.0` (2026-12-16), headless: `DatePicker` and
+ * Measured on `nsh 0.10.0` (2026-12-17), headless: `DatePicker` and
  * `TimeField` drop an empty string or a value with a timezone suffix, with a
  * `warn DatePicker.value: expected an ISO date …` / `warn TimeField.value:
  * expected a time of day …` line, so `datetime_helpers.ts` normalizes A2UI

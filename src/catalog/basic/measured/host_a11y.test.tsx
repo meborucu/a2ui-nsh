@@ -1,5 +1,5 @@
 /**
- * Measured on `nsh 0.10.0` (2026-12-16), headless: an `nsh/base` component host
+ * Measured on `nsh 0.10.0` (2026-12-17), headless: an `nsh/base` component host
  * keeps a view accessibilityDescription and accessibilityElementsHidden
  * (`ComponentHostProps` now includes them), as a plain `<View>`/`<Text>` does.
  * `buildViewAccessibilityProps` keeps its transparent `<View>` wrapper since

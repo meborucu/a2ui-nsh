@@ -5,7 +5,7 @@
  * `<Dialog>` containing `content` with a backdrop, Escape dismissal, an accessible
  * Close button, keyboard focus containment, and focus return on close.
  *
- * Measured on `nsh 0.10.0` (2026-12-16): presses reach only the innermost
+ * Measured on `nsh 0.10.0` (2026-12-17): presses reach only the innermost
  * pressable view (headless, a press on a `<View onPress>` or `nsh/base`
  * `<Button>` inside a `<View onPress>` leaves the outer handler at 0 calls;
  * `measured/press_innermost.test.tsx`), so `Modal` provides
@@ -52,7 +52,7 @@ export interface ModalTriggerController {
 /**
  * Context provided to a `Modal`'s `trigger` subtree (and cleared inside `content`)
  * so pressable triggers can open their enclosing modal; measured on `nsh 0.10.0`
- * (2026-12-16), presses do not bubble past the innermost pressable view.
+ * (2026-12-17), presses do not bubble past the innermost pressable view.
  */
 export const ModalTriggerContext = context<ModalTriggerController | undefined>(
   undefined,

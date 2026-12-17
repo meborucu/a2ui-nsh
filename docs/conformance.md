@@ -27,9 +27,9 @@ just conformance /path/to/google-A2UI
 
 Last measured on `nsh 0.7.2 (0c29b5e)` against `google/A2UI` `36725ee` (2026-11-27): **28/28 test suites pass** (`715` upstream cases passed, `0` failed, `51` documented skips across 30 YAML files, `0` adapter conformance skips, plus capability-sandbox denial tests). Following `MessageProcessor.addCatalog` added `core/add_catalog.yaml` (3 cases) to the run, which passed 27/27 suites and `712` cases before. Against the previous pin `496df0e` the same run passed `705` cases; the 7 new ones are in `core/rpc_functions.yaml` (33 → 40). See [`google/A2UI` `36725ee`](#googlea2ui-36725ee-measured-2026-11-27).
 
-## `nsh 0.10.0` upgrade (2026-12-16)
+## `nsh 0.10.0` upgrade (2026-12-17)
 
-The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0`. The release notes were reviewed against every breaking change; none required a code or test change. The local `nsh` binary in this environment reported `nsh 0.9.0 (24aaed6)`, so the headless suites and bundle build were re-run on that binary after the pin and comment updates: `just test` passes (134 test files, 1914 tests), `just build` passes, and `just check` could not download TypeScript 7 (`Operation not permitted`), as in the 0.9.0 run.
+The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The release notes were reviewed against every breaking change; none required a code or test change. The installed `nsh` reports `nsh 0.10.0 (138a434)`, and the headless suites and bundle build were re-run on it after the pin and comment updates, with `.nsh/types` regenerated and every cited `nsh` type line re-checked: `just test` passes (134 test files, 1914 tests), `just build` passes (its type check is skipped with `Operation not permitted`), and `just check` cannot download TypeScript 7 (`Operation not permitted`). The measured probes (`host_a11y`, `press_innermost`, `horizontal_list`, `date_values`) pass unchanged on 0.10.0; no expected value was changed.
 
 ### `nsh 0.10.0` changes
 
@@ -56,6 +56,19 @@ The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0`. The release notes we
 | Stricter checks (invalid style values, unreadable `nsh.json`, two linked `nsh-core`, overlapping/gapped package files) | Reviewed: every style literal is valid positive/finite (and `weightStyle` accepts only finite non-negative weights), all manifests are valid JSON, there are no Rust crates, and only `nsh package --target web` is used. |
 | Tests: `app.type`, `app.clear`, `app.submit` keep input modality; send a hardware key where a test relied on them for it | Reviewed: no test reads `inputModality`; the table search tests pass a line break inside `app.type`, which remains the single-line return key. |
 | Tests: `app.layout` on macOS reports layout before visual transforms inside scroll views | Reviewed: the macOS layout probe (`measured/horizontal_list.test.tsx`) reads a horizontal `Scroll` at offset 0; other layout checks are not inside a scrolled macOS view. |
+
+## Results on `nsh 0.10.0` (2026-12-17, macOS arm64)
+
+| Check | Result |
+|---|---|
+| `just lint` (`just check`) | Not run to completion: `nsh check` downloads TypeScript 7.0.2 from the npm registry and the download was refused (`Operation not permitted`); `just build` also warns it skipped the type check for the same reason |
+| `just test` | Pass: 134 test files, 1914 tests (1914 passed, 0 failed) |
+| `just conformance` | Not run: the pinned `google/A2UI` checkout (`target/refs/google-A2UI`) is absent |
+| `just build` | Pass: library and `examples/erp-customers/` bytecode bundles (type check skipped) |
+| `just test-tui` | Not run: the 0.10.0 `tui` runtime is not installed (`nsh component list`); `nsh component add tui` needs the network |
+| `just test-web`, `just package-web` | Not run: the 0.10.0 `web` runtime is not installed (`nsh component list`; adding it needs the network) |
+| `just walk-macos` | Not run: it opens the native AppKit host; this run stayed headless |
+| `nsh test ... --target ios` / `--target android` | Not run: no phone runtime or emulator in this environment |
 
 ## Results on `nsh 0.9.0` (2026-12-16, macOS arm64)
 

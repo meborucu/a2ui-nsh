@@ -6,7 +6,7 @@
  * while surviving template-repeater rows preserve view identity.
  *
  * Horizontal lists render via `<Scroll horizontal>`: measured on `nsh 0.10.0`
- * (2026-12-16), its `<List horizontal>` still cannot auto-size its cross-axis
+ * (2026-12-17), its `<List horizontal>` still cannot auto-size its cross-axis
  * height without an explicit fixed height (Spec 001 §3 Gap #8): headless, a list of
  * three 60x40 cells lays out 0 high and mounts no cell, while `<Scroll
  * horizontal>` grows to 40 (`measured/horizontal_list.test.tsx`).

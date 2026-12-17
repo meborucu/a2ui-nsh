@@ -1,5 +1,5 @@
 /**
- * Measured on `nsh 0.10.0` (2026-12-16), headless: a `<List horizontal>`
+ * Measured on `nsh 0.10.0` (2026-12-17), headless: a `<List horizontal>`
  * without a height lays out 0 high and mounts no cell, while `<Scroll
  * horizontal>` grows to its 40-high cells, so `BasicList` renders horizontal
  * lists through `<Scroll horizontal>` (Spec 001 §3 Gap #8). It fails the day
