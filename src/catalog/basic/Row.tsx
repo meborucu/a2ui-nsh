@@ -21,7 +21,10 @@ import {
   extractChildNodes,
   mapAlign,
   mapJustify,
+  type FlexDirection,
 } from "./layout_helpers";
+
+const CONTAINER_FLEX_DIRECTION: FlexDirection = "row";
 
 export function BasicRow(props: A2uiComponentProps): JSX.Element {
   const childrenProp = props.bridge.prop("children");
@@ -39,7 +42,7 @@ export function BasicRow(props: A2uiComponentProps): JSX.Element {
   );
 
   const containerStyle = computed<ViewStyle>(() => ({
-    flexDirection: "row",
+    flexDirection: CONTAINER_FLEX_DIRECTION,
     justifyContent: mapJustify(justifyProp()),
     alignItems: mapAlign(alignProp()),
     gap: 8,

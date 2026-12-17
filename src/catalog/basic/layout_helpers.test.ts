@@ -1,6 +1,11 @@
 import { describe, expect, test } from "nsh/test";
 import { MutableComponentNode, type ComponentNode } from "../../core/resolver";
-import { extractChildNodes, mapAlign, mapJustify } from "./layout_helpers";
+import {
+  extractChildNodes,
+  mapAlign,
+  mapFlexDirection,
+  mapJustify,
+} from "./layout_helpers";
 
 function makeNode(componentId: string): ComponentNode {
   return new MutableComponentNode({
@@ -44,6 +49,19 @@ describe("mapAlign", () => {
     expect(mapAlign(undefined)).toBe("stretch");
     expect(mapAlign(null)).toBe("stretch");
     expect(mapAlign("middle")).toBe("stretch");
+  });
+});
+
+describe("mapFlexDirection", () => {
+  test("maps horizontal to row and vertical to column", () => {
+    expect(mapFlexDirection("horizontal")).toBe("row");
+    expect(mapFlexDirection("vertical")).toBe("column");
+  });
+
+  test("defaults an unknown or missing direction to column", () => {
+    expect(mapFlexDirection(undefined)).toBe("column");
+    expect(mapFlexDirection(null)).toBe("column");
+    expect(mapFlexDirection("sideways")).toBe("column");
   });
 });
 

@@ -45,6 +45,20 @@ export function mapAlign(
   }
 }
 
+/** nsh ViewStyle.flexDirection values. */
+export type FlexDirection = NonNullable<ViewStyle["flexDirection"]>;
+
+/** Maps A2UI List direction values onto nsh flexDirection; an unknown direction becomes column. */
+export function mapFlexDirection(value: unknown): FlexDirection {
+  switch (value) {
+    case "horizontal":
+      return "row";
+    case "vertical":
+    default:
+      return "column";
+  }
+}
+
 /** Extracts resolved `ComponentNode` entries from a `children` prop value. */
 export function extractChildNodes(value: unknown): readonly ComponentNode[] {
   if (!Array.isArray(value)) {

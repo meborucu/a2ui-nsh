@@ -24,7 +24,7 @@ import {
   weightStyle,
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
-import { extractChildNodes, mapAlign } from "./layout_helpers";
+import { extractChildNodes, mapAlign, mapFlexDirection } from "./layout_helpers";
 
 const DEFAULT_ESTIMATED_ITEM_SIZE = 48;
 const DEFAULT_LIST_GAP = 8;
@@ -55,13 +55,13 @@ export function BasicList(props: A2uiComponentProps): JSX.Element {
   }));
 
   const verticalTerminalStyle = computed<ViewStyle>(() => ({
-    flexDirection: "column",
+    flexDirection: mapFlexDirection(directionProp()),
     gap: DEFAULT_LIST_GAP,
     ...weightStyle(weightProp()),
   }));
 
   const horizontalContentStyle = computed<ViewStyle>(() => ({
-    flexDirection: "row",
+    flexDirection: mapFlexDirection(directionProp()),
     alignItems: mapAlign(alignProp()),
     gap: DEFAULT_LIST_GAP,
   }));
