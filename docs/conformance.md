@@ -29,7 +29,7 @@ Last measured on `nsh 0.7.2 (0c29b5e)` against `google/A2UI` `36725ee` (2026-11-
 
 ## `nsh 0.10.0` upgrade (2026-12-17)
 
-The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The release notes were reviewed against every breaking change; none required a behavior change, but the narrower prop types in 0.10.0 made `nsh check` fail with 22 TS2769 errors (17 `AccessibilityRole`, 4 `flexDirection`, 1 `ViewStyle`). They are fixed with the nsh exported types and typed mappers (`mapAccessibilityRole`, `mapFlexDirection`) plus unit tests. The installed `nsh` reports `nsh 0.10.0 (138a434)`, and the headless suites and bundle build were re-run on it after the pin and comment updates, with `.nsh/types` regenerated and every cited `nsh` type line re-checked: `just lint` passes with the cached TypeScript 7.0.2 compiler (`NSH_TSC` pointing at `@typescript/typescript-darwin-arm64` 7.0.2; the plain download is still refused with `Operation not permitted`), `just test` passes (134 test files, 1917 tests), and `just build` passes (its type check is skipped when the download is refused). The measured probes (`host_a11y`, `press_innermost`, `horizontal_list`, `date_values`) pass unchanged on 0.10.0; no expected value was changed.
+The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The release notes were reviewed against every breaking change; none required a behavior change, but the narrower prop types in 0.10.0 made `nsh check` fail with 22 TS2769 errors (17 `AccessibilityRole`, 4 `flexDirection`, 1 `ViewStyle`). They are fixed with the nsh exported types and typed mappers (`mapAccessibilityRole`, `mapFlexDirection`) plus unit tests. The installed `nsh` reports `nsh 0.10.0 (138a434)`, and the headless suites and bundle build were re-run on it after the pin and comment updates, with `.nsh/types` regenerated and every cited `nsh` type line re-checked: `just lint` passes with the cached TypeScript 7.0.2 compiler (`NSH_TSC` pointing at `@typescript/typescript-darwin-arm64` 7.0.2; the plain download is still refused with `Operation not permitted`), `just test` passes (134 test files, 1917 tests at the time; 1918 nsh tests plus 6 conformance-root checks after the Slider fix below), and `just build` passes (its type check is skipped when the download is refused). The measured probes (`host_a11y`, `press_innermost`, `horizontal_list`, `date_values`) pass unchanged on 0.10.0; no expected value was changed.
 
 ### `nsh 0.10.0` changes
 
@@ -57,16 +57,21 @@ The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The rele
 | Tests: `app.type`, `app.clear`, `app.submit` keep input modality; send a hardware key where a test relied on them for it | Reviewed: no test reads `inputModality`; the table search tests pass a line break inside `app.type`, which remains the single-line return key. |
 | Tests: `app.layout` on macOS reports layout before visual transforms inside scroll views | Reviewed: the macOS layout probe (`measured/horizontal_list.test.tsx`) reads a horizontal `Scroll` at offset 0; other layout checks are not inside a scrolled macOS view. |
 
+### `Slider` on the `nsh 0.10.0` web runtime
+
+Not in the release notes, measured on `nsh 0.10.0` (`138a434`) with `--target web`: a drag on an `nsh/base` `Slider` reaches its `onChangeEnd` with the released value but never its `onChange` (headless, both fire). A bare `Slider` with no a2ui-nsh code behaves the same, so the accessibility-role, `flexDirection` and `Divider` type mappers are not involved. `BasicSlider` wrote its binding only from `onChange`, so on the web the bound value never moved and the catalog suite's "Discounts above 40% require approval." check never showed. `BasicSlider` now writes from both handlers (`sliderValueHandlers`) and skips a write that would not change the bound value.
+
 ## Results on `nsh 0.10.0` (2026-12-17, macOS arm64)
 
 | Check | Result |
 |---|---|
 | `just lint` (`just check`) | Pass with cached TypeScript 7.0.2 (`nsh check --tsc` / `NSH_TSC`): library, `tests/conformance`, `tests/targets`, `examples/erp-customers`, and `examples/xl-phones` type-check clean; the plain download is still refused (`Operation not permitted`), and `just build` warns it skipped its own type check for the same reason |
-| `just test` | Pass: 134 test files, 1917 tests (1911 nsh tests plus 6 conformance-root checks, 0 failed) |
+| `just test` | Pass: 134 test files, 1918 nsh tests plus 6 conformance-root checks, 0 failed |
 | `just conformance` | Not run: the pinned `google/A2UI` checkout (`target/refs/google-A2UI`) is absent |
 | `just build` | Pass: library and `examples/erp-customers/` bytecode bundles (type check skipped) |
 | `just test-tui` | Not run: the 0.10.0 `tui` runtime is not installed (`nsh component list`); `nsh component add tui` needs the network |
-| `just test-web`, `just package-web` | Not run: the 0.10.0 `web` runtime is not installed (`nsh component list`; adding it needs the network) |
+| `just test-web` | Pass (headless browser, `--target web`): 18-component catalog suite 3/3, xlarge `Arrange` 1/1, SVG probe 1/1, ERP walk 16/16 |
+| `just package-web` | Pass: `target/erp-web/` built and its bundle and CSP checks pass |
 | `just walk-macos` | Not run: it opens the native AppKit host; this run stayed headless |
 | `nsh test ... --target ios` / `--target android` | Not run: no phone runtime or emulator in this environment |
 
