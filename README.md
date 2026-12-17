@@ -6,7 +6,7 @@ The project includes a zero-dependency TypeScript protocol core, an `nsh` signal
 
 ## Status
 
-Version 0.1.0 implements A2UI 1.0 against `nsh` 0.10.0. On `nsh` 0.10.0, headless tests and bundle builds pass. On `nsh` 0.7.2, the pinned Google A2UI C1–C6 conformance suites and automated macOS, TUI, and Web/WASM checks passed. The conformance scope and documented skips are listed in [`docs/conformance.md`](docs/conformance.md).
+Version 0.1.0 implements A2UI 1.0 against `nsh` 0.10.0. On `nsh` 0.10.0, type check, headless tests and bundle builds pass. On `nsh` 0.7.2, the pinned Google A2UI C1–C6 conformance suites and automated macOS, TUI, and Web/WASM checks passed. The conformance scope and documented skips are listed in [`docs/conformance.md`](docs/conformance.md).
 
 Verification currently covers macOS AppKit, terminal TUI, Web/WASM, the iOS simulator, and the Android emulator. The phone trial in [`examples/xl-phones/`](examples/xl-phones/) is the first iOS/Android check; other platforms supported by `nsh` are not verified by this project.
 

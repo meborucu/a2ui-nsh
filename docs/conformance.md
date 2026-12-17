@@ -29,7 +29,7 @@ Last measured on `nsh 0.7.2 (0c29b5e)` against `google/A2UI` `36725ee` (2026-11-
 
 ## `nsh 0.10.0` upgrade (2026-12-17)
 
-The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The release notes were reviewed against every breaking change; none required a code or test change. The installed `nsh` reports `nsh 0.10.0 (138a434)`, and the headless suites and bundle build were re-run on it after the pin and comment updates, with `.nsh/types` regenerated and every cited `nsh` type line re-checked: `just test` passes (134 test files, 1914 tests), `just build` passes (its type check is skipped with `Operation not permitted`), and `just check` cannot download TypeScript 7 (`Operation not permitted`). The measured probes (`host_a11y`, `press_innermost`, `horizontal_list`, `date_values`) pass unchanged on 0.10.0; no expected value was changed.
+The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The release notes were reviewed against every breaking change; none required a behavior change, but the narrower prop types in 0.10.0 made `nsh check` fail with 22 TS2769 errors (17 `AccessibilityRole`, 4 `flexDirection`, 1 `ViewStyle`). They are fixed with the nsh exported types and typed mappers (`mapAccessibilityRole`, `mapFlexDirection`) plus unit tests. The installed `nsh` reports `nsh 0.10.0 (138a434)`, and the headless suites and bundle build were re-run on it after the pin and comment updates, with `.nsh/types` regenerated and every cited `nsh` type line re-checked: `just lint` passes with the cached TypeScript 7.0.2 compiler (`NSH_TSC` pointing at `@typescript/typescript-darwin-arm64` 7.0.2; the plain download is still refused with `Operation not permitted`), `just test` passes (134 test files, 1917 tests), and `just build` passes (its type check is skipped when the download is refused). The measured probes (`host_a11y`, `press_innermost`, `horizontal_list`, `date_values`) pass unchanged on 0.10.0; no expected value was changed.
 
 ### `nsh 0.10.0` changes
 
@@ -61,8 +61,8 @@ The pin moves from `nsh 0.9.0` (`24aaed6`) to `nsh 0.10.0` (`138a434`). The rele
 
 | Check | Result |
 |---|---|
-| `just lint` (`just check`) | Not run to completion: `nsh check` downloads TypeScript 7.0.2 from the npm registry and the download was refused (`Operation not permitted`); `just build` also warns it skipped the type check for the same reason |
-| `just test` | Pass: 134 test files, 1914 tests (1914 passed, 0 failed) |
+| `just lint` (`just check`) | Pass with cached TypeScript 7.0.2 (`nsh check --tsc` / `NSH_TSC`): library, `tests/conformance`, `tests/targets`, `examples/erp-customers`, and `examples/xl-phones` type-check clean; the plain download is still refused (`Operation not permitted`), and `just build` warns it skipped its own type check for the same reason |
+| `just test` | Pass: 134 test files, 1917 tests (1911 nsh tests plus 6 conformance-root checks, 0 failed) |
 | `just conformance` | Not run: the pinned `google/A2UI` checkout (`target/refs/google-A2UI`) is absent |
 | `just build` | Pass: library and `examples/erp-customers/` bytecode bundles (type check skipped) |
 | `just test-tui` | Not run: the 0.10.0 `tui` runtime is not installed (`nsh component list`); `nsh component add tui` needs the network |
