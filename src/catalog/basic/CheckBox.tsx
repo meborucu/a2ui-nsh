@@ -22,6 +22,7 @@ import { Checkbox } from "nsh/base";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   resolveEffectiveLabel,
   useLiveRegionAnnouncement,
@@ -74,7 +75,7 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
 
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: "checkbox",
+    defaultRole: mapAccessibilityRole("checkbox"),
     checked: isChecked(),
     fallbackLabel: labelText().length > 0 ? labelText() : undefined,
   }));

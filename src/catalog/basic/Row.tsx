@@ -9,6 +9,7 @@ import { View, computed, effect, type JSX, type ViewStyle } from "nsh";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   type AccessibilityOptions,
 } from "../../renderer/accessibility";
@@ -31,7 +32,7 @@ export function BasicRow(props: A2uiComponentProps): JSX.Element {
   const children = computed(() => extractChildNodes(childrenProp()));
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: a11y().label !== undefined ? "group" : undefined,
+    defaultRole: mapAccessibilityRole(a11y().label !== undefined ? "group" : undefined),
   }));
   const a11yProps = computed(() =>
     buildViewAccessibilityProps(a11y(), a11yOptions()),

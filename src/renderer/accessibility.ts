@@ -41,6 +41,71 @@ export interface ResolvedAccessibility {
   readonly hidden?: boolean;
 }
 
+/** Every role nsh 0.10.0 accepts in `ViewProps.role`. */
+const ACCESSIBILITY_ROLES: Record<AccessibilityRole, true> = {
+  none: true,
+  button: true,
+  link: true,
+  search: true,
+  textbox: true,
+  image: true,
+  imagebutton: true,
+  keyboardkey: true,
+  text: true,
+  adjustable: true,
+  header: true,
+  summary: true,
+  alert: true,
+  status: true,
+  checkbox: true,
+  combobox: true,
+  menu: true,
+  menubar: true,
+  menuitem: true,
+  progressbar: true,
+  radio: true,
+  radiogroup: true,
+  scrollbar: true,
+  spinbutton: true,
+  switch: true,
+  tab: true,
+  tablist: true,
+  timer: true,
+  toolbar: true,
+  list: true,
+  grid: true,
+  table: true,
+  row: true,
+  cell: true,
+  columnheader: true,
+  rowgroup: true,
+  listbox: true,
+  option: true,
+  group: true,
+  region: true,
+  navigation: true,
+  tree: true,
+  treeitem: true,
+  menuitemcheckbox: true,
+  menuitemradio: true,
+  dialog: true,
+  alertdialog: true,
+  tabpanel: true,
+};
+
+function isAccessibilityRole(value: string): value is AccessibilityRole {
+  return Object.prototype.hasOwnProperty.call(ACCESSIBILITY_ROLES, value);
+}
+
+/** Maps a role string onto nsh AccessibilityRole; an unknown role becomes no role. */
+export function mapAccessibilityRole(
+  value: unknown,
+): AccessibilityRole | undefined {
+  return typeof value === "string" && isAccessibilityRole(value)
+    ? value
+    : undefined;
+}
+
 /** Semantic role mirrored in `AccessibilitySnapshot` (`nsh 0.10.0` `AccessibilityRole` includes `"textbox"`). */
 export type SnapshotAccessibilityRole = AccessibilityRole;
 

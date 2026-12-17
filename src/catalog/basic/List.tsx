@@ -16,6 +16,7 @@ import { List, Scroll, View, computed, effect, platform, type JSX, type ViewStyl
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   type AccessibilityOptions,
 } from "../../renderer/accessibility";
@@ -40,7 +41,7 @@ export function BasicList(props: A2uiComponentProps): JSX.Element {
 
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: "list",
+    defaultRole: mapAccessibilityRole("list"),
   }));
   const a11yProps = computed(() =>
     buildViewAccessibilityProps(a11y(), a11yOptions()),

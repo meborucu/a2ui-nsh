@@ -24,6 +24,7 @@ import { Button } from "nsh/base";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   resolveEffectiveLabel,
   useLiveRegionAnnouncement,
@@ -155,7 +156,7 @@ export function BasicVideo(props: A2uiComponentProps): JSX.Element {
     normalizeAccessibility(props.bridge.accessibility()),
   );
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: "region",
+    defaultRole: mapAccessibilityRole("region"),
     fallbackLabel: "Video",
   }));
   const effectiveLabel = computed(() =>

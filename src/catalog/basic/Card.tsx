@@ -10,6 +10,7 @@ import { isComponentNode, type ComponentNode } from "../../core/resolver";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   type AccessibilityOptions,
 } from "../../renderer/accessibility";
@@ -28,7 +29,7 @@ export function BasicCard(props: A2uiComponentProps): JSX.Element {
   });
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: a11y().label !== undefined ? "region" : undefined,
+    defaultRole: mapAccessibilityRole(a11y().label !== undefined ? "region" : undefined),
   }));
   const a11yProps = computed(() =>
     buildViewAccessibilityProps(a11y(), a11yOptions()),

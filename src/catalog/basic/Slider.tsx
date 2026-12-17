@@ -21,6 +21,7 @@ import { Slider } from "nsh/base";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   resolveEffectiveLabel,
   useLiveRegionAnnouncement,
@@ -186,7 +187,7 @@ export function BasicSlider(props: A2uiComponentProps): JSX.Element {
     normalizeAccessibility(props.bridge.accessibility()),
   );
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: "adjustable",
+    defaultRole: mapAccessibilityRole("adjustable"),
     fallbackLabel: labelText().length > 0 ? labelText() : undefined,
   }));
   const effectiveLabel = computed(() =>

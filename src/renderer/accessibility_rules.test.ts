@@ -3,6 +3,7 @@ import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
   liveRegionReadingFor,
+  mapAccessibilityRole,
   mapAndroidLiveRegion,
   mapNativeLiveRegion,
   needsAccessibilityWrapper,
@@ -94,6 +95,16 @@ describe("renderer accessibility rules", () => {
       ),
     ).toBe(false);
     expect(resolveEffectiveHidden({})).toBe(false);
+  });
+
+  test("mapAccessibilityRole maps known roles and turns unknown values into no role", () => {
+    expect(mapAccessibilityRole("button")).toBe("button");
+    expect(mapAccessibilityRole("region")).toBe("region");
+    expect(mapAccessibilityRole("tabpanel")).toBe("tabpanel");
+    expect(mapAccessibilityRole("not-a-role")).toBeUndefined();
+    expect(mapAccessibilityRole("BUTTON")).toBeUndefined();
+    expect(mapAccessibilityRole(undefined)).toBeUndefined();
+    expect(mapAccessibilityRole(42)).toBeUndefined();
   });
 
   test("resolveEffectiveRole turns assertive live regions into alerts and otherwise uses defaultRole", () => {

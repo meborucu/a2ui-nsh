@@ -12,6 +12,7 @@ import type { ComponentMetadata } from "../../core/catalog";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   useLiveRegionAnnouncement,
   type AccessibilityOptions,
@@ -118,7 +119,7 @@ export function BasicText(props: A2uiComponentProps): JSX.Element {
   });
 
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: "text",
+    defaultRole: mapAccessibilityRole("text"),
   }));
   const a11yProps = computed(() =>
     buildViewAccessibilityProps(a11y(), a11yOptions()),

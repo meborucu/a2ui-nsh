@@ -11,6 +11,7 @@ import { Canvas, Path2D, computed, effect, token, type JSX } from "nsh";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   type AccessibilityOptions,
 } from "../../renderer/accessibility";
@@ -54,7 +55,7 @@ export function BasicIcon(props: A2uiComponentProps): JSX.Element {
   );
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: a11y().label !== undefined ? "image" : undefined,
+    defaultRole: mapAccessibilityRole(a11y().label !== undefined ? "image" : undefined),
     decorativeByDefault: true,
   }));
   const a11yProps = computed(() =>

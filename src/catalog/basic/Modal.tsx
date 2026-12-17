@@ -32,6 +32,7 @@ import { isComponentNode, type ComponentNode } from "../../core/resolver";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
+  mapAccessibilityRole,
   normalizeAccessibility,
   type AccessibilityOptions,
 } from "../../renderer/accessibility";
@@ -124,7 +125,7 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
     a11y().live === "assertive" ? "alertdialog" : "dialog",
   );
   const a11yOptions = computed<AccessibilityOptions>(() => ({
-    defaultRole: "dialog",
+    defaultRole: mapAccessibilityRole("dialog"),
   }));
   const a11yProps = computed(() =>
     buildViewAccessibilityProps(a11y(), a11yOptions()),
