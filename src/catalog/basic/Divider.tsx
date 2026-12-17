@@ -30,7 +30,7 @@ export function BasicDivider(props: A2uiComponentProps): JSX.Element {
     buildViewAccessibilityProps(a11y(), a11yOptions()),
   );
 
-  const dividerStyle = computed<ViewStyle>(() =>
+  const dividerStyle = computed<ViewStyle>((): ViewStyle =>
     isVertical()
       ? {
           width: 1,
