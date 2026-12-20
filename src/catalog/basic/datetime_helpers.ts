@@ -2,21 +2,26 @@
  * Pure ISO 8601 parsing, normalization, clamping, and formatting helpers for
  * A2UI Basic Catalog v1 `DateTimeInput`.
  *
- * Bridges A2UI v1.0 ISO 8601 strings (which may be `""`, `"YYYY-MM-DD"`,
- * `"HH:MM"`, `"HH:MM:SS"`, or `"YYYY-MM-DDTHH:MM:SSZ"` / offsets) onto
- * `nsh 0.10.0` `DatePicker` (`DatePickerValue`: an ISO date `"YYYY-MM-DD"`, a
- * date and time `"YYYY-MM-DDTHH:MM"`, a `[start, end]` range, or `null`) and
- * `TimeField` (`string`: `"HH:MM"` | `"HH:MM:SS"`). Measured on `nsh 0.10.0`
- * (2026-12-17): both still reject empty strings and timezone suffixes; headless,
- * `""`, `"…Z"` and `"…+03:00"` log `warn DatePicker.value: expected an ISO date`
- * / `warn TimeField.value: expected a time of day` and are dropped (no day
- * selected; `00:00` shown), while `DatePicker` now also takes `"YYYY-MM-DDTHH:MM"`
+ * Bridges A2UI v1.0 ISO 8601 strings (`""`, `"YYYY-MM-DD"`,
+ * `"HH:MM[:SS[.fff]]"`, or a date-time joined by `T`, `t` or a space, each time
+ * with an optional `Z` or `±HH:MM` / `±HHMM` / `±HH` offset; see
+ * `parseIsoValue`) onto `nsh` `DatePicker` (`DatePickerValue`: an ISO date
+ * `"YYYY-MM-DD"`, a date and time `"YYYY-MM-DDTHH:MM"`, a `[start, end]` range,
+ * or `null`) and `TimeField` (`string`: `"HH:MM"` | `"HH:MM:SS"`), and writes
+ * an edit back in the shape of the value it replaces (`applyDateTimeEdit`).
+ * Measured on `nsh 0.10.1` (2026-12-20): both controls still reject empty
+ * strings and timezone suffixes; headless, `""`, `"…Z"` and `"…+03:00"` log
+ * `warn DatePicker.value: expected an ISO date` / `warn TimeField.value:
+ * expected a time of day` and are dropped (no day selected; `00:00` shown),
+ * while `DatePicker` also takes `"YYYY-MM-DDTHH:MM"`
  * (`measured/date_values.test.tsx`).
  */
 
-const ISO_DATE_PREFIX_RE = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/;
-const ISO_TIME_ONLY_RE = /^(\d{2}):(\d{2})(?::(\d{2}))?/;
-const ISO_DATE_TIME_SPLIT_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)/;
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+// `HH:MM`, `HH:MM:SS`, `HH:MM:SS.fff` (or `,fff`), then an optional `Z` or a
+// `±HH:MM` / `±HHMM` / `±HH` offset; `z` is read as `Z`, as RFC 3339 allows.
+const ISO_TIME_RE =
+  /^(\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?([Zz]|[+-](\d{2})(?::?(\d{2}))?)?$/;
 
 function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -54,6 +59,85 @@ function isValidClockTime(hour: number, minute: number, second: number): boolean
   );
 }
 
+/**
+ * An A2UI ISO 8601 value split into what `nsh`'s controls take and the shape
+ * it was written in, so a write-back keeps that shape.
+ */
+export interface IsoValue {
+  /** `"YYYY-MM-DD"` for `DatePicker`, or `null` when the value has no date. */
+  readonly date: string | null;
+  /** `"HH:MM"` wall-clock time for `TimeField`, or `null` when it has no time. */
+  readonly time: string | null;
+  /** The time as written, without its zone: `"HH:MM"`, `"HH:MM:SS"` or `"HH:MM:SS.fff"`. */
+  readonly timeText: string | null;
+  /** Whether the written time carries seconds. */
+  readonly hasSeconds: boolean;
+  /** `""` (local), `"Z"`, or the offset as written (`"+03:00"`, `"-0500"`, `"+03"`). */
+  readonly zone: string;
+}
+
+function parseIsoDate(text: string): string | null {
+  const match = ISO_DATE_RE.exec(text);
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  return isValidCalendarDate(year, month, day) ? text : null;
+}
+
+function parseIsoTime(
+  text: string,
+): Pick<IsoValue, "time" | "timeText" | "hasSeconds" | "zone"> | null {
+  const match = ISO_TIME_RE.exec(text);
+  if (!match) {
+    return null;
+  }
+  const second = match[3] !== undefined ? Number(match[3]) : 0;
+  if (!isValidClockTime(Number(match[1]), Number(match[2]), second)) {
+    return null;
+  }
+  const rawZone = match[4] ?? "";
+  if (match[5] !== undefined) {
+    const offsetMinute = match[6] !== undefined ? Number(match[6]) : 0;
+    if (Number(match[5]) > 23 || offsetMinute > 59) {
+      return null;
+    }
+  }
+  return {
+    time: `${match[1]}:${match[2]}`,
+    timeText: text.slice(0, text.length - rawZone.length),
+    hasSeconds: match[3] !== undefined,
+    zone: rawZone === "z" ? "Z" : rawZone,
+  };
+}
+
+/**
+ * Parses an A2UI ISO 8601 date (`"YYYY-MM-DD"`), time (`"HH:MM[:SS[.fff]]"`
+ * with an optional `Z` / offset) or date-time (date, `T`, `t` or space, time),
+ * returning `null` unless the whole trimmed string is one of these. The time
+ * stays the wall-clock time written in its own zone: nothing is shifted.
+ */
+export function parseIsoValue(raw: string | undefined): IsoValue | null {
+  const trimmed = (raw ?? "").trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  const date = parseIsoDate(trimmed);
+  if (date !== null) {
+    return { date, time: null, timeText: null, hasSeconds: false, zone: "" };
+  }
+  const separator = trimmed.charAt(10);
+  if (separator === "T" || separator === "t" || separator === " ") {
+    const datePart = parseIsoDate(trimmed.slice(0, 10));
+    const timePart = parseIsoTime(trimmed.slice(11));
+    return datePart !== null && timePart !== null ? { date: datePart, ...timePart } : null;
+  }
+  const timePart = parseIsoTime(trimmed);
+  return timePart !== null ? { date: null, ...timePart } : null;
+}
+
 /** Active display/editing mode derived from `enableDate` and `enableTime`. */
 export type DateTimeMode = "date" | "time" | "datetime";
 
@@ -83,21 +167,7 @@ export function resolveDateTimeFlags(
  * returning `null` for empty, time-only, or impossible calendar dates.
  */
 export function extractIsoDatePart(raw: string | undefined): string | null {
-  if (!raw) {
-    return null;
-  }
-  const trimmed = raw.trim();
-  const match = ISO_DATE_PREFIX_RE.exec(trimmed);
-  if (!match) {
-    return null;
-  }
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (!isValidCalendarDate(year, month, day)) {
-    return null;
-  }
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  return parseIsoValue(raw)?.date ?? null;
 }
 
 /**
@@ -106,23 +176,7 @@ export function extractIsoDatePart(raw: string | undefined): string | null {
  * absent or invalid.
  */
 export function extractIsoTimePart(raw: string | undefined): string | null {
-  if (!raw) {
-    return null;
-  }
-  const trimmed = raw.trim();
-  const splitMatch = ISO_DATE_TIME_SPLIT_RE.exec(trimmed);
-  const timeCandidate = splitMatch ? splitMatch[2]! : trimmed;
-  const match = ISO_TIME_ONLY_RE.exec(timeCandidate);
-  if (!match) {
-    return null;
-  }
-  const hour = Number(match[1]);
-  const minute = Number(match[2]);
-  const second = match[3] !== undefined ? Number(match[3]) : 0;
-  if (!isValidClockTime(hour, minute, second)) {
-    return null;
-  }
-  return `${match[1]}:${match[2]}`;
+  return parseIsoValue(raw)?.time ?? null;
 }
 
 /** Returns local calendar date `"YYYY-MM-DD"` (injectable clock seam for tests). */
@@ -206,8 +260,28 @@ export function resolveEffectiveTimeBounds(
 }
 
 /**
+ * Writes `"HH:MM"` with seconds (`":00"`) when the value it replaces carried
+ * seconds; with no previous time, `withSecondsByDefault` decides.
+ */
+function formatEditedTime(
+  hhmm: string,
+  previous: IsoValue | null,
+  withSecondsByDefault: boolean,
+): string {
+  const withSeconds = previous?.time != null ? previous.hasSeconds : withSecondsByDefault;
+  return withSeconds ? `${hhmm}:00` : hhmm;
+}
+
+/**
  * Combines a date or time edit with the existing ISO 8601 string according to
  * `mode`, preserving the complementary part in `"datetime"` mode.
+ *
+ * The result keeps the shape of `currentRaw`: its `Z` or offset (written as
+ * `Z` and `T` in uppercase) and whether it carries seconds, so an edit never
+ * moves a value to another time zone or precision. A date edit keeps the
+ * existing time as written (seconds and fraction too) unless a bound clamps it.
+ * With no previous value a date-time is written local as `"YYYY-MM-DDTHH:MM:SS"`
+ * and a time as `"HH:MM"`.
  */
 export function applyDateTimeEdit(
   mode: DateTimeMode,
@@ -226,6 +300,9 @@ export function applyDateTimeEdit(
     return extractIsoDatePart(edit.value) ?? "";
   }
 
+  const previous = parseIsoValue(currentRaw);
+  const zone = previous?.time != null ? previous.zone : "";
+
   if (mode === "time") {
     if (edit.kind !== "time") {
       return currentRaw;
@@ -236,7 +313,11 @@ export function applyDateTimeEdit(
       options?.rawMin,
       options?.rawMax,
     );
-    return clampTimeToBounds(edit.value, bounds.minTime, bounds.maxTime);
+    const clamped = clampTimeToBounds(edit.value, bounds.minTime, bounds.maxTime);
+    if (extractIsoTimePart(clamped) === null) {
+      return clamped;
+    }
+    return `${formatEditedTime(clamped, previous, false)}${zone}`;
   }
 
   // Combined "datetime" mode.
@@ -248,7 +329,7 @@ export function applyDateTimeEdit(
     if (!nextDate) {
       return "";
     }
-    const existingTime = extractIsoTimePart(currentRaw) ?? "00:00";
+    const existingTime = previous?.time ?? "00:00";
     const bounds = resolveEffectiveTimeBounds(
       "datetime",
       nextDate,
@@ -260,11 +341,15 @@ export function applyDateTimeEdit(
       bounds.minTime,
       bounds.maxTime,
     );
-    return `${nextDate}T${clampedTime}:00`;
+    const timeText =
+      previous?.timeText != null && clampedTime === existingTime
+        ? previous.timeText
+        : formatEditedTime(clampedTime, previous, true);
+    return `${nextDate}T${timeText}${zone}`;
   }
 
   const baseDate =
-    extractIsoDatePart(currentRaw) ?? (options?.todayIso ?? getLocalIsoDate)();
+    previous?.date ?? (options?.todayIso ?? getLocalIsoDate)();
   const bounds = resolveEffectiveTimeBounds(
     "datetime",
     baseDate,
@@ -276,5 +361,8 @@ export function applyDateTimeEdit(
     bounds.minTime,
     bounds.maxTime,
   );
-  return `${baseDate}T${clampedTime}:00`;
+  if (extractIsoTimePart(clampedTime) === null) {
+    return `${baseDate}T${clampedTime}:00`;
+  }
+  return `${baseDate}T${formatEditedTime(clampedTime, previous, true)}${zone}`;
 }

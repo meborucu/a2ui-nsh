@@ -5,9 +5,192 @@ import {
   extractIsoDatePart,
   extractIsoTimePart,
   getLocalIsoDate,
+  parseIsoValue,
   resolveDateTimeFlags,
   resolveEffectiveTimeBounds,
 } from "./datetime_helpers";
+
+describe("parseIsoValue: one case per accepted ISO 8601 form", () => {
+  const local = (date: string | null, time: string, timeText: string, hasSeconds: boolean) => ({
+    date,
+    time,
+    timeText,
+    hasSeconds,
+    zone: "",
+  });
+
+  test("date only", () => {
+    expect(parseIsoValue("2026-10-28")).toEqual({
+      date: "2026-10-28",
+      time: null,
+      timeText: null,
+      hasSeconds: false,
+      zone: "",
+    });
+  });
+
+  test("time HH:MM", () => {
+    expect(parseIsoValue("09:30")).toEqual(local(null, "09:30", "09:30", false));
+  });
+
+  test("time HH:MM:SS", () => {
+    expect(parseIsoValue("09:30:15")).toEqual(local(null, "09:30", "09:30:15", true));
+  });
+
+  test("time with a fraction of a second, dot or comma", () => {
+    expect(parseIsoValue("09:30:15.250")).toEqual(local(null, "09:30", "09:30:15.250", true));
+    expect(parseIsoValue("09:30:15,5")).toEqual(local(null, "09:30", "09:30:15,5", true));
+  });
+
+  test("time with Z", () => {
+    expect(parseIsoValue("09:30Z")).toEqual({ ...local(null, "09:30", "09:30", false), zone: "Z" });
+  });
+
+  test("time with an offset", () => {
+    expect(parseIsoValue("09:30:15+03:00")).toEqual({
+      ...local(null, "09:30", "09:30:15", true),
+      zone: "+03:00",
+    });
+  });
+
+  test("date-time without seconds", () => {
+    expect(parseIsoValue("2026-10-28T09:30")).toEqual(local("2026-10-28", "09:30", "09:30", false));
+  });
+
+  test("date-time with seconds", () => {
+    expect(parseIsoValue("2026-10-28T09:30:15")).toEqual(
+      local("2026-10-28", "09:30", "09:30:15", true),
+    );
+  });
+
+  test("date-time with seconds and a fraction", () => {
+    expect(parseIsoValue("2026-10-28T09:30:15.123456")).toEqual(
+      local("2026-10-28", "09:30", "09:30:15.123456", true),
+    );
+  });
+
+  test("date-time with Z", () => {
+    expect(parseIsoValue("2026-10-28T09:30:00Z")).toEqual({
+      ...local("2026-10-28", "09:30", "09:30:00", true),
+      zone: "Z",
+    });
+  });
+
+  test("date-time with a fraction and Z", () => {
+    expect(parseIsoValue("2026-10-28T09:30:00.5Z")).toEqual({
+      ...local("2026-10-28", "09:30", "09:30:00.5", true),
+      zone: "Z",
+    });
+  });
+
+  test("date-time with a ±HH:MM offset", () => {
+    expect(parseIsoValue("2026-10-28T09:30+03:00")?.zone).toBe("+03:00");
+    expect(parseIsoValue("2026-10-28T09:30:00-05:30")?.zone).toBe("-05:30");
+  });
+
+  test("date-time with a ±HHMM or ±HH offset", () => {
+    expect(parseIsoValue("2026-10-28T09:30:00+0300")?.zone).toBe("+0300");
+    expect(parseIsoValue("2026-10-28T09:30:00-05")?.zone).toBe("-05");
+  });
+
+  test("date-time with a lowercase t and z", () => {
+    expect(parseIsoValue("2026-10-28t09:30:00z")).toEqual({
+      ...local("2026-10-28", "09:30", "09:30:00", true),
+      zone: "Z",
+    });
+  });
+
+  test("date-time with a space separator", () => {
+    expect(parseIsoValue("2026-10-28 09:30")).toEqual(local("2026-10-28", "09:30", "09:30", false));
+  });
+
+  test("rejects anything that is not one whole ISO form", () => {
+    for (const raw of [
+      "",
+      "   ",
+      "2026-10-28T",
+      "2026-10-28T09",
+      "2026-10-28T09:30abc",
+      "2026-10-28X09:30",
+      "09:30.5",
+      "09:30:15.",
+      "09:30+3",
+      "09:30+24:00",
+      "09:30+03:60",
+      "2026-02-30T09:30",
+      "2026-10-28T24:00",
+    ]) {
+      expect(parseIsoValue(raw)).toBe(null);
+    }
+  });
+});
+
+describe("applyDateTimeEdit: writes back in the shape of the previous value", () => {
+  test("keeps Z on a time edit in datetime mode", () => {
+    expect(
+      applyDateTimeEdit("datetime", "2026-10-15T10:30:00Z", { kind: "time", value: "11:30" }),
+    ).toBe("2026-10-15T11:30:00Z");
+  });
+
+  test("keeps an offset and the whole time on a date edit in datetime mode", () => {
+    expect(
+      applyDateTimeEdit("datetime", "2026-10-15T10:30:45.250+03:00", {
+        kind: "date",
+        value: "2026-10-20",
+      }),
+    ).toBe("2026-10-20T10:30:45.250+03:00");
+  });
+
+  test("keeps a date-time without seconds without seconds", () => {
+    expect(
+      applyDateTimeEdit("datetime", "2026-10-15T10:30", { kind: "time", value: "11:30" }),
+    ).toBe("2026-10-15T11:30");
+  });
+
+  test("writes the uppercase T and Z for a lowercase value", () => {
+    expect(
+      applyDateTimeEdit("datetime", "2026-10-15t10:30:00z", { kind: "date", value: "2026-10-20" }),
+    ).toBe("2026-10-20T10:30:00Z");
+  });
+
+  test("writes the clamped time with the previous precision and zone", () => {
+    expect(
+      applyDateTimeEdit(
+        "datetime",
+        "2026-10-15T23:00:30-0500",
+        { kind: "date", value: "2026-10-20" },
+        { rawMax: "2026-10-20T18:00" },
+      ),
+    ).toBe("2026-10-20T18:00:00-0500");
+  });
+
+  test("turns a date-only value into a local date-time with seconds", () => {
+    expect(
+      applyDateTimeEdit("datetime", "2026-10-15", { kind: "time", value: "11:30" }),
+    ).toBe("2026-10-15T11:30:00");
+  });
+
+  test("writes only the date of a date-time value in date mode", () => {
+    expect(
+      applyDateTimeEdit("date", "2026-10-15T10:30:00Z", { kind: "date", value: "2026-10-20" }),
+    ).toBe("2026-10-20");
+  });
+
+  test("keeps the seconds and the zone of a time in time mode", () => {
+    expect(applyDateTimeEdit("time", "09:30:15Z", { kind: "time", value: "10:30" })).toBe(
+      "10:30:00Z",
+    );
+    expect(applyDateTimeEdit("time", "09:30+03:00", { kind: "time", value: "10:30" })).toBe(
+      "10:30+03:00",
+    );
+  });
+
+  test("writes a time in time mode from a date-time value, keeping its shape", () => {
+    expect(
+      applyDateTimeEdit("time", "2026-10-15T09:30:00Z", { kind: "time", value: "10:30" }),
+    ).toBe("10:30:00Z");
+  });
+});
 
 describe("resolveDateTimeFlags", () => {
   test("defaults to date-only mode when both flags are omitted", () => {

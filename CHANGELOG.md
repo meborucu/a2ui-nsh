@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Basic Catalog `DateTimeInput` reads every A2UI ISO 8601 form (date, `HH:MM[:SS[.fff]]`, date-time joined by `T`, `t` or a space, with `Z` or a `±HH:MM` / `±HHMM` / `±HH` offset) into `DatePicker` / `TimeField` and writes an edit back in the shape of the value it replaces: its zone and seconds stay, so editing `2026-10-15T10:30:00Z` no longer drops the `Z` and moves the instant; a value that is not one whole ISO form shows no date and `00:00` instead of a partly read one (#4).
 - Basic Catalog `Slider` writes its value on the `nsh` 0.10.0 web target: that runtime reports a drag only through `nsh/base` `Slider`'s `onChangeEnd`, never `onChange`, so the bound value (and any `@checks` on it) never changed in a browser. `BasicSlider` now writes from both, skipping a write that would not change the bound value.
 - xlarge `Table` follows `when`/`unless` for its rows, board, search box and More button, and opens search with `searchText`, following server updates until the person types.
 - xlarge `Form` sends the record's `version` read at submit time (a literal as it is; absent or null adds nothing) and follows `when`/`unless` for the whole form, dialog opener included.
