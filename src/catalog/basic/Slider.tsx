@@ -63,24 +63,27 @@ export function resolveSliderBounds(
 }
 
 /**
+ * A2UI v1 `steps` is `integer, minimum: 1`: returns it when it is one, else
+ * `undefined`, so `0`, negatives, fractions, `NaN` and infinities read as omitted.
+ */
+function sliderDivisions(stepsRaw: unknown): number | undefined {
+  return Number.isInteger(stepsRaw) && (stepsRaw as number) >= 1
+    ? (stepsRaw as number)
+    : undefined;
+}
+
+/**
  * Translates A2UI's division count `steps` (integer >= 1) into `nsh/base`'s
  * `step` increment (`(max - min) / steps`). Returns `0` (continuous in
- * `nsh/base`) when `steps` is omitted or invalid, or when `max <= min`.
+ * `nsh/base`) when `steps` is omitted or not an integer >= 1, or when `max <= min`.
  */
 export function resolveSliderStep(
   min: number,
   max: number,
   stepsRaw: unknown,
 ): number {
-  if (
-    typeof stepsRaw !== "number" ||
-    !Number.isFinite(stepsRaw) ||
-    stepsRaw < 1
-  ) {
-    return 0;
-  }
-  const divisions = Math.floor(stepsRaw);
-  if (divisions < 1 || max <= min) {
+  const divisions = sliderDivisions(stepsRaw);
+  if (divisions === undefined || max <= min) {
     return 0;
   }
   return (max - min) / divisions;
@@ -113,7 +116,7 @@ export function clampAndSnapSliderValue(
   if (step <= 0 || max <= min) {
     return normalizeZero(clamped);
   }
-  const divisions = Math.floor(stepsRaw as number);
+  const divisions = sliderDivisions(stepsRaw) as number;
   const index = Math.min(
     divisions,
     Math.max(0, Math.round((clamped - min) / step)),

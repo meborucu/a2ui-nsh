@@ -36,6 +36,48 @@ describe("Basic Catalog Slider", () => {
     expect(formatSliderDisplayValue(-0)).toBe("0");
   });
 
+  test("steps edge cases: only an integer >= 1 over a range max > min is discrete", () => {
+    // A2UI v1 `steps` is `integer, minimum: 1`; anything else reads as omitted.
+    expect(resolveSliderStep(0, 100, undefined)).toBe(0);
+    expect(resolveSliderStep(0, 100, 0)).toBe(0);
+    expect(resolveSliderStep(0, 100, -3)).toBe(0);
+    expect(resolveSliderStep(0, 100, 2.5)).toBe(0);
+    expect(resolveSliderStep(0, 100, 0.5)).toBe(0);
+    expect(resolveSliderStep(0, 100, Number.NaN)).toBe(0);
+    expect(resolveSliderStep(0, 100, Number.POSITIVE_INFINITY)).toBe(0);
+    expect(resolveSliderStep(0, 100, "4")).toBe(0);
+    expect(resolveSliderStep(0, 100, 1)).toBe(100);
+    expect(resolveSliderStep(0, 100, 4.0)).toBe(25);
+
+    // Invalid steps leave writes continuous: clamped, never snapped.
+    expect(clampAndSnapSliderValue(37, 0, 100, 0)).toBe(37);
+    expect(clampAndSnapSliderValue(37, 0, 100, -3)).toBe(37);
+    expect(clampAndSnapSliderValue(37, 0, 100, 2.5)).toBe(37);
+    expect(clampAndSnapSliderValue(130, 0, 100, 2.5)).toBe(100);
+
+    // Non-integer range or increment: divisions are exact, writes snap to them.
+    expect(resolveSliderStep(0, 1, 3)).toBe(1 / 3);
+    expect(clampAndSnapSliderValue(0.5, 0, 1, 3)).toBe(0.666666666667);
+    expect(clampAndSnapSliderValue(0.1, 0, 1, 3)).toBe(0);
+    expect(clampAndSnapSliderValue(0.9, 0, 1, 3)).toBe(1);
+    expect(resolveSliderStep(0.5, 2, 3)).toBe(0.5);
+    expect(clampAndSnapSliderValue(1.2, 0.5, 2, 3)).toBe(1);
+    expect(clampAndSnapSliderValue(1.3, 0.5, 2, 3)).toBe(1.5);
+    expect(resolveSliderStep(-1, 1, 4)).toBe(0.5);
+    expect(clampAndSnapSliderValue(-0.2, -1, 1, 4)).toBe(0);
+
+    // min == max: one value, no step; every write lands on it.
+    expect(resolveSliderBounds(5, 5)).toEqual({ min: 5, max: 5 });
+    expect(resolveSliderStep(5, 5, 4)).toBe(0);
+    expect(clampAndSnapSliderValue(9, 5, 5, 4)).toBe(5);
+    expect(clampAndSnapSliderValue(1, 5, 5, undefined)).toBe(5);
+
+    // min > max: max collapses to min, so it behaves as min == max.
+    expect(resolveSliderBounds(50, 20)).toEqual({ min: 50, max: 50 });
+    expect(resolveSliderStep(50, 20, 4)).toBe(0);
+    expect(clampAndSnapSliderValue(30, 50, 50, 4)).toBe(50);
+  });
+
   test("renders continuous slider (step=0), writes two-way @path on keyboard and drag without remounting", async () => {
     const app = await open(HARNESS, {
       platform: "macos",
