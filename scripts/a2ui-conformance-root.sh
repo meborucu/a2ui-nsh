@@ -25,7 +25,7 @@ if [ ! -d "$ref_arg" ]; then
 fi
 
 ref_abs="$(cd "$ref_arg" && pwd -P)"
-head="$(git -C "$ref_abs" rev-parse HEAD 2>/dev/null || true)"
+head="$(cd "$ref_abs" && git rev-parse HEAD 2>/dev/null || true)"
 if [ "${head:-}" != "$pin" ]; then
   printf 'A2UI checkout %s is at HEAD %s, expected pin %s; fix: git -C %s fetch --depth 1 https://github.com/google/A2UI %s && git -C %s checkout FETCH_HEAD\n' \
     "$ref_abs" "${head:-unknown}" "$pin" "$ref_abs" "$pin" "$ref_abs" >&2

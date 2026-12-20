@@ -5,6 +5,12 @@ set -euo pipefail
 repo_root="$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd -P)"
 helper="$repo_root/scripts/a2ui-conformance-root.sh"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/a2ui-conformance-root.XXXXXX")"
+# Git Bash: native git and just misread /tmp and non-ASCII /c/... paths.
+if command -v cygpath >/dev/null 2>&1; then
+  tmp="$(cygpath -m "$tmp")"
+  repo_root="$(cygpath -m "$repo_root")"
+  helper="$repo_root/scripts/a2ui-conformance-root.sh"
+fi
 trap 'rm -rf "$tmp"' EXIT
 
 fail() {
