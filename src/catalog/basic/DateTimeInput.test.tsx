@@ -291,16 +291,16 @@ describe("Basic Catalog DateTimeInput", () => {
     expect(app.shows("text:Outside standard business hours")).toBe(true);
     expect(app.shows("text:Deadline is required.")).toBe(true);
 
-    // Edit time in combined mode -> preserves 2026-10-15 date.
+    // Edit time in combined mode -> preserves 2026-10-15 date and the Z.
     await app.press("id:s_dt_both:appt_input:time:hour");
     await app.keyboard.press("up");
-    expect(app.shows("text:Appt: 2026-10-15T11:30:00")).toBe(true);
+    expect(app.shows("text:Appt: 2026-10-15T11:30:00Z")).toBe(true);
 
     // Edit date in combined mode -> preserves 11:30 time.
     await app.press("id:s_dt_both:appt_input:date-trigger");
     await app.waitFor("label:2026-10-20");
     await app.press("label:2026-10-20");
-    expect(app.shows("text:Appt: 2026-10-20T11:30:00")).toBe(true);
+    expect(app.shows("text:Appt: 2026-10-20T11:30:00Z")).toBe(true);
 
     // Pick a date on the empty required field -> clears validation error.
     await app.press("id:s_dt_both:required_dt:date-trigger");
@@ -322,5 +322,175 @@ describe("Basic Catalog DateTimeInput", () => {
       hidden: false,
       role: "group",
     });
+  });
+});
+
+interface IsoFormCase {
+  readonly form: string;
+  readonly value: string;
+  readonly enableDate?: boolean;
+  readonly enableTime?: boolean;
+  /** What the field shows: the date trigger text, then the hour and minute. */
+  readonly shown: readonly string[];
+  /** The day the opened `DatePicker` has selected, when a date is shown. */
+  readonly selectedDay?: string;
+  readonly edit: "hour-up" | { readonly pick: string };
+  readonly written: string;
+}
+
+const ISO_FORM_CASES: readonly IsoFormCase[] = [
+  {
+    form: "a date-time with Z",
+    value: "2026-10-15T10:30:00Z",
+    enableDate: true,
+    enableTime: true,
+    shown: ["2026-10-15", "10", "30"],
+    edit: "hour-up",
+    written: "2026-10-15T11:30:00Z",
+  },
+  {
+    form: "a date-time with seconds, a fraction and a ±HH:MM offset",
+    value: "2026-10-15T10:30:45.250+03:00",
+    enableDate: true,
+    enableTime: true,
+    shown: ["2026-10-15", "10", "30"],
+    selectedDay: "2026-10-15",
+    edit: { pick: "2026-10-20" },
+    written: "2026-10-20T10:30:45.250+03:00",
+  },
+  {
+    form: "a date-time with a ±HHMM offset",
+    value: "2026-10-15T10:30:00-0500",
+    enableDate: true,
+    enableTime: true,
+    shown: ["2026-10-15", "10", "30"],
+    edit: "hour-up",
+    written: "2026-10-15T11:30:00-0500",
+  },
+  {
+    form: "a local date-time without seconds",
+    value: "2026-10-15T10:30",
+    enableDate: true,
+    enableTime: true,
+    shown: ["2026-10-15", "10", "30"],
+    edit: "hour-up",
+    written: "2026-10-15T11:30",
+  },
+  {
+    form: "a date-time with a lowercase t and z",
+    value: "2026-10-15t10:30:00z",
+    enableDate: true,
+    enableTime: true,
+    shown: ["2026-10-15", "10", "30"],
+    edit: "hour-up",
+    written: "2026-10-15T11:30:00Z",
+  },
+  {
+    form: "a date-only value in a date-time field",
+    value: "2026-10-15",
+    enableDate: true,
+    enableTime: true,
+    shown: ["2026-10-15", "00", "00"],
+    edit: "hour-up",
+    written: "2026-10-15T01:00:00",
+  },
+  {
+    form: "a date-time value in a date-only field",
+    value: "2026-10-15T10:30:00+03:00",
+    enableDate: true,
+    shown: ["2026-10-15"],
+    selectedDay: "2026-10-15",
+    edit: { pick: "2026-10-20" },
+    written: "2026-10-20",
+  },
+  {
+    form: "a time with seconds",
+    value: "10:30:15",
+    enableTime: true,
+    shown: ["10", "30"],
+    edit: "hour-up",
+    written: "11:30:00",
+  },
+  {
+    form: "a time with a ±HH:MM offset",
+    value: "09:30+03:00",
+    enableTime: true,
+    shown: ["09", "30"],
+    edit: "hour-up",
+    written: "10:30+03:00",
+  },
+];
+
+async function openIsoField(c: IsoFormCase) {
+  return open(HARNESS, {
+    platform: "macos",
+    clock: { time: new Date("2026-10-28T12:00:00Z") },
+    host: {
+      params: {
+        messages: [
+          {
+            version: "1.0",
+            createSurface: {
+              surfaceId: "s_iso",
+              catalogId: BASIC_CATALOG_V1_ID,
+              dataModel: { value: c.value },
+              components: [
+                { id: "root", component: "Column", children: ["field", "preview"] },
+                {
+                  id: "field",
+                  component: "DateTimeInput",
+                  ...(c.enableDate !== undefined ? { enableDate: c.enableDate } : {}),
+                  ...(c.enableTime !== undefined ? { enableTime: c.enableTime } : {}),
+                  value: { "@path": "/value" },
+                },
+                {
+                  id: "preview",
+                  component: "Text",
+                  text: { "@call": "formatString", args: { value: "Value: ${/value}" } },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      handlers: { "a2ui.data": null },
+    },
+  });
+}
+
+describe("Basic Catalog DateTimeInput: A2UI ISO 8601 forms", () => {
+  for (const c of ISO_FORM_CASES) {
+    test(`reads ${c.form} into DatePicker / TimeField and writes back ${c.written}`, async () => {
+      const app = await openIsoField(c);
+      const texts = app.texts().filter((t) => t !== "Clear" && t !== ":" && !t.startsWith("Value:"));
+      expect(texts).toEqual([...c.shown]);
+
+      if (c.edit === "hour-up") {
+        await app.press("id:s_iso:field:time:hour");
+        await app.keyboard.press("up");
+      } else {
+        await app.press("id:s_iso:field:date-trigger");
+        await app.waitFor(`label:${c.edit.pick}`);
+        if (c.selectedDay !== undefined) {
+          expect(app.accessibility(`label:${c.selectedDay}`)?.selected).toBe(true);
+        }
+        await app.press(`label:${c.edit.pick}`);
+      }
+      expect(app.shows(`text:Value: ${c.written}`)).toBe(true);
+    });
+  }
+
+  test("shows no date and 00:00 for a value that is not one whole ISO form", async () => {
+    const app = await openIsoField({
+      form: "junk",
+      value: "2026-10-15T10:30abc",
+      enableDate: true,
+      enableTime: true,
+      shown: [],
+      edit: "hour-up",
+      written: "",
+    });
+    const texts = app.texts().filter((t) => t !== ":" && !t.startsWith("Value:"));
+    expect(texts).toEqual(["Select date", "00", "00"]);
   });
 });
