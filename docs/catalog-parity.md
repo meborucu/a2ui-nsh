@@ -42,6 +42,26 @@ from `src/catalog/xlarge/` (spec 003).
 
 All 14 Basic Catalog functions are implemented as well (`docs/conformance.md`).
 
+### Slider `steps`
+
+A2UI v1 `steps` is a division count (`integer`, `minimum: 1`); `nsh/base`
+`Slider` takes an increment `step` (`0` = any value). `BasicSlider` maps one to
+the other after resolving the bounds:
+
+| Input | Bounds | `step` | Writes |
+|---|---|---|---|
+| `steps` an integer >= 1, `max > min` | `[min, max]` | `(max - min) / steps` | clamped, then snapped to the nearest `min + k * step` (`k` = `0` … `steps`) |
+| `steps` omitted, `0`, negative, non-integer (`2.5`), `NaN`, infinite, not a number | `[min, max]` | `0` (continuous) | clamped only |
+| `min == max` | `[min, min]` | `0` | always `min` |
+| `min > max` | `[min, min]` (`max` collapses to `min`) | `0` | always `min` |
+
+`min` defaults to `0`. A non-integer range or increment is fine:
+`[0, 1]` with `steps: 3` snaps to `0`, `1/3`, `2/3`, `1`, written rounded to 12
+significant digits (`0.666666666667`). Google's reference web renderer (`Slider.ts`
+at the conformance pin) also uses `(max - min) / steps` only when `max > min`;
+it accepts any `steps > 0`, while `BasicSlider` follows the catalog schema and
+treats a value outside it as omitted. Tests: `src/catalog/basic/Slider.test.tsx`.
+
 ## xlarge catalog v1: 22 of 22
 
 Before spec 003: 0 of 22. Spec 003 drew the four xlarge's `crm.deals`

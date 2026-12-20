@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Basic Catalog `Slider` treats a `steps` that is not an integer >= 1 (such as `2.5`) as omitted, so the slider stays continuous, as for `0` or a negative; before, `2.5` became 2 divisions. The `steps` to `step` mapping and its edge cases (missing, `0`, negative, non-integer, non-integer range, `min == max`, `min > max`) are written down in `docs/catalog-parity.md` and tested.
 - Basic Catalog `Slider` writes its value on the `nsh` 0.10.0 web target: that runtime reports a drag only through `nsh/base` `Slider`'s `onChangeEnd`, never `onChange`, so the bound value (and any `@checks` on it) never changed in a browser. `BasicSlider` now writes from both, skipping a write that would not change the bound value.
 - xlarge `Table` follows `when`/`unless` for its rows, board, search box and More button, and opens search with `searchText`, following server updates until the person types.
 - xlarge `Form` sends the record's `version` read at submit time (a literal as it is; absent or null adds nothing) and follows `when`/`unless` for the whole form, dialog opener included.
