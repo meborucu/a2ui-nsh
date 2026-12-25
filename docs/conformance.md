@@ -25,7 +25,40 @@ just conformance /path/to/google-A2UI
 
 ## Stage Coverage (C1–C6)
 
-Last measured on `nsh 0.7.2 (0c29b5e)` against `google/A2UI` `36725ee` (2026-11-27): **28/28 test suites pass** (`715` upstream cases passed, `0` failed, `51` documented skips across 30 YAML files, `0` adapter conformance skips, plus capability-sandbox denial tests). Following `MessageProcessor.addCatalog` added `core/add_catalog.yaml` (3 cases) to the run, which passed 27/27 suites and `712` cases before. Against the previous pin `496df0e` the same run passed `705` cases; the 7 new ones are in `core/rpc_functions.yaml` (33 → 40). See [`google/A2UI` `36725ee`](#googlea2ui-36725ee-measured-2026-11-27).
+Last measured on `nsh 0.11.0 (02c8f4f)` against `google/A2UI` `36725ee` (2026-12-26), with the same counts as on `nsh 0.7.2` (2026-11-27): **28/28 test suites pass** (`715` upstream cases passed, `0` failed, `51` documented skips across 30 YAML files, `0` adapter conformance skips, plus capability-sandbox denial tests). Following `MessageProcessor.addCatalog` added `core/add_catalog.yaml` (3 cases) to the run, which passed 27/27 suites and `712` cases before. Against the previous pin `496df0e` the same run passed `705` cases; the 7 new ones are in `core/rpc_functions.yaml` (33 → 40). See [`google/A2UI` `36725ee`](#googlea2ui-36725ee-measured-2026-11-27).
+
+## `nsh 0.11.0` upgrade (2026-12-26)
+
+The pin moves from `nsh 0.10.1` (`b799cb0`) to `nsh 0.11.0` (`02c8f4f`). The release notes were reviewed against every breaking change; none required a code or test change. Each version ran the same checks in its own worktree, with its own generated `.nsh/types`.
+
+### `nsh 0.11.0` changes
+
+| Breaking change | a2ui-nsh |
+|---|---|
+| Folder and save dialogs move to `FileDialog` | Not used: no `Picker`, `pickFolder` or `pickSavePath`; the host owns file picking through the `upload` option. |
+| `DataTable` follows the key order of `columns`, and its rows stay live while `loading` | Not used: xlarge `Table` is built from views, not `DataTable`. |
+| Shared elements morph by default | Not used: no shared element props. |
+| `NavStack` changes pages at once on desktop | Not used: no `nsh` navigation. |
+| `Select` and `Combobox` popups on desktop grow to fit their widest item; lists take the width their style gives | Reaches the `Select` of xlarge `Field`: its `popupClass` sets no width, so by the release notes a long option now widens the popup instead of wrapping. The new default is kept. Its headless tests pass; the popup was not looked at on a desktop. No `Combobox`. |
+| Windows inputs correct misspelled words while `autoCorrect` is on (the default) | Reaches every `Input` that leaves `autoCorrect` unset, among them Basic `TextField` and xlarge `Field` text. Masked, e-mail, password and link-address fields already set `autoCorrect={false}`. Not changed and not measured on Windows. |
+| `Menu` opened with the pointer takes typed letters | Not used: no `Menu` or `ContextMenu`. |
+| Text selection stays while a button, control or link outside the text is pressed | Reviewed: no code reads or clears a text selection. |
+| Packaged apps ignore `NSH_APP_DIR` | Not used: no code, recipe or workflow sets it. |
+| Android targets API 36 by default | Reaches `just run-android`: `examples/xl-phones/nsh.json` sets no `android.targetSdk`. Not run here. |
+| macOS launch links, `nsh-extra` / `nsh-icon`, helper program signing | Not used: no `UrlScheme`, no such module and no `assets`. |
+| `DiffView` annotations, GPU views, Rust API changes | Not used: no `DiffView`, GPU view or Rust crate. |
+
+## Results on `nsh 0.11.0` (2026-12-26, Linux x86_64)
+
+| Check | `nsh 0.10.1` | `nsh 0.11.0` |
+|---|---|---|
+| `just check` | Pass: 5 projects | Pass: 5 projects |
+| `just test` | Pass: 134 test files, 1954 tests plus 6 conformance-root checks | Pass: the same counts |
+| `just conformance` | Pass: 28/28 suites | Pass: 28/28 suites, 715 cases passed, 51 documented skips (`google/A2UI` `36725ee`) |
+| `just build` | Pass | Pass |
+| `just test-tui` | Pass: 23/23 | Pass: 23/23 |
+| `just test-web` | Pass: 21/21 | Pass: 21/21 (headless Chrome 159) |
+| `just package-web`, `just walk-macos`, `--target ios` / `--target android` | Not run | Not run |
 
 ## `nsh 0.10.0` upgrade (2026-12-17)
 
