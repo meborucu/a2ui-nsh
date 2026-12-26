@@ -80,15 +80,17 @@ export function createXlargeWizard(
       if (name === undefined || sending()) {
         return;
       }
-      const held = heldValues(collectFieldSpecs(props.node), draft.values());
+      const submitted = draft.values();
+      const held = heldValues(collectFieldSpecs(props.node), submitted);
       sending.set(true);
       try {
         await sendXlargeActionWithAfter(
           props,
           name,
           held,
-          () => afterProp(),
+          () => draft.values() === submitted ? afterProp() : undefined,
           () => {
+            if (draft.values() !== submitted) return;
             draft.reset();
             page.set(0);
           },

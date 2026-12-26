@@ -400,7 +400,7 @@ export function createXlargeField(
           const sent = await sendXlargeAction(props, action, {
             query,
             limit: SUGGEST_LIMIT,
-          });
+          }, "automatic");
           if (!sent && waiting === requested) {
             waiting = undefined;
           }
@@ -519,7 +519,7 @@ export function createXlargeField(
         asked["query"] = query;
       }
       void (async () => {
-        const sent = await sendXlargeAction(props, action, asked);
+        const sent = await sendXlargeAction(props, action, asked, "automatic");
         if (!sent && searchWaiting === requested) {
           searchWaiting = undefined;
         }

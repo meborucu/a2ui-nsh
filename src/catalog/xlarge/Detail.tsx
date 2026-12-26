@@ -212,7 +212,8 @@ export function createXlargeDetail(
         return;
       }
       open.draft.errors.set({});
-      const value = open.draft.values()[name];
+      const submitted = open.draft.values();
+      const value = submitted[name];
       if (sameValue(value, held(open.entry))) {
         openEdit.set(null);
         return;
@@ -224,7 +225,7 @@ export function createXlargeDetail(
           action,
           detailEditContext(record(), name, value),
         );
-        if (sent) {
+        if (sent && openEdit() === open && open.draft.values() === submitted) {
           openEdit.set(null);
         }
       } finally {

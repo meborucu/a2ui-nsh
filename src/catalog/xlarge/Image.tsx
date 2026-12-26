@@ -4,7 +4,7 @@
  * `src` binds (`{"@path": "/logo"}`) to what xlarge's data model holds: an
  * attachment id or a list of them, which xlarge serves at
  * `/api/v1/files/<id>` with the session. One picture is drawn per id, side by
- * side. A value that already is a safe URL is used as it is; an id goes
+ * side. Direct remote URLs need approval. An id goes
  * through the host's `fileUrl`, and what comes back is still checked against
  * unsafe URL schemes as the Basic Catalog `Image` checks it. `label` (a code)
  * is every picture's accessible name. A bare id without `fileUrl`, a refused
@@ -19,6 +19,7 @@ import {
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
 import type { A2uiComponentRenderer } from "../../renderer/registry";
+import { approvedPicture } from "./picture_policy";
 import { sanitizeMediaUrl } from "../basic/media_url";
 import type { ResolvedXlargeOptions } from "./context";
 
@@ -38,13 +39,14 @@ export interface PictureSource {
 
 /**
  * The pictures `value` names: one per non-empty string (a single string or a
- * list of them). A safe URL stays as it is; anything else is an attachment id
+ * list of them). A direct URL goes through the policy once. Other strings are ids
  * turned into a URL by `fileUrl`, then checked. Nothing usable gives one
  * source without a URL, so the placeholder still shows.
  */
 export function pictureSources(
   value: unknown,
   fileUrl: ((id: string) => string | undefined) | undefined,
+  allow?: ResolvedXlargeOptions["allowRemoteImage"],
 ): PictureSource[] {
   const raw = Array.isArray(value) ? value : [value];
   const ids = raw.filter((id): id is string => typeof id === "string" && id.trim() !== "");
@@ -54,9 +56,10 @@ export function pictureSources(
   return ids.map((id, index) => {
     const direct = sanitizeMediaUrl(id);
     if (direct !== undefined) {
-      return { index, url: direct };
+      return { index, url: approvedPicture(direct, allow, "direct") };
     }
-    return { index, url: fileUrl !== undefined ? sanitizeMediaUrl(fileUrl(id.trim())) : undefined };
+    const resolved = sanitizeMediaUrl(fileUrl?.(id.trim()));
+    return { index, url: approvedPicture(resolved, allow, "attachment") };
   });
 }
 
@@ -67,7 +70,9 @@ export function createXlargeImage(
     const srcProp = props.bridge.prop("src");
     const labelProp = props.bridge.prop("label");
 
-    const sources = computed(() => pictureSources(unwrapBinding(srcProp()), options.fileUrl));
+    const sources = computed(() =>
+      pictureSources(unwrapBinding(srcProp()), options.fileUrl, options.allowRemoteImage),
+    );
     const label = computed(() => {
       const code = unwrapOptionalString(labelProp());
       return code !== undefined ? options.translate(code) : undefined;

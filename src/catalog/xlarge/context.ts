@@ -201,6 +201,12 @@ export interface XlargeRendererOptions {
    */
   readonly fileUrl?: (id: string) => string | undefined;
   /**
+   * Approves the initial HTTP(S) URL of an Image or QrCode, including URLs
+   * returned by fileUrl. By default only host-resolved attachments can use
+   * the network. Keep network and redirect grants narrow in the runtime.
+   */
+  readonly allowRemoteImage?: (url: URL) => boolean;
+  /**
    * The xlarge server origin, such as `https://app.xlarge.test`. A `/` path
    * in a `Form` answer (`answer`) is shown as this origin plus the path, as
    * xlarge web client shows a portal link; without it the path is shown as
@@ -298,6 +304,7 @@ export interface ResolvedXlargeOptions {
   readonly terminal: boolean;
   readonly weekdayLabels: readonly string[];
   readonly monthLabels: readonly string[];
+  readonly allowRemoteImage: XlargeRendererOptions["allowRemoteImage"];
   readonly fileUrl: ((id: string) => string | undefined) | undefined;
   readonly serverOrigin: string | undefined;
   readonly upload: UploadFile | undefined;
@@ -365,6 +372,7 @@ export function resolveXlargeOptions(
     weekdayLabels: options.weekdayLabels?.length === 7 ? options.weekdayLabels : WEEKDAYS,
     monthLabels: options.monthLabels?.length === 12 ? options.monthLabels : MONTHS,
     fileUrl: options.fileUrl,
+    allowRemoteImage: options.allowRemoteImage,
     serverOrigin: options.serverOrigin,
     upload: options.upload,
     scan: options.scan,

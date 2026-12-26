@@ -261,7 +261,7 @@ export function createXlargeForm(
         const requested = { before: rawAnswer() };
         matrixWaiting = requested;
         void (async () => {
-          const sent = await sendXlargeAction(props, action, { product: value });
+          const sent = await sendXlargeAction(props, action, { product: value }, "automatic");
           if (!sent && matrixWaiting === requested) {
             matrixWaiting = undefined;
             matrixFailed.set(true);
@@ -314,7 +314,7 @@ export function createXlargeForm(
         const requested = { before: rawAnswer(), code };
         variantWaiting = requested;
         void (async () => {
-          const sent = await sendXlargeAction(props, action, { code });
+          const sent = await sendXlargeAction(props, action, { code }, "automatic");
           if (variantWaiting !== requested) {
             return;
           }
@@ -438,6 +438,8 @@ export function createXlargeForm(
         }
       }
 
+      const submitted = draft.values();
+      const unchanged = () => submitted === draft.values();
       sending.set(true);
       try {
         await sendXlargeActionWithAfter(
@@ -445,12 +447,12 @@ export function createXlargeForm(
           payload.name,
           payload.context,
           () =>
-            answerKey() === undefined ? unwrapOptionalString(afterProp()) : undefined,
+            unchanged() && answerKey() === undefined ? unwrapOptionalString(afterProp()) : undefined,
           () => {
             idempotencyKey = undefined;
             // xlarge: a form with `answer` stays open after an accepted send
             // so the answer can be read, and follows no `after`.
-            if (filters === undefined && answerKey() === undefined) {
+            if (unchanged() && filters === undefined && answerKey() === undefined) {
               draft.reset();
               open.set(false);
             }

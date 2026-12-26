@@ -265,6 +265,7 @@ describe("dispatchAction — envelope fields", () => {
       throw new Error(`expected an event result, got ${result.kind}`);
     }
     expect(result.envelope.action.name).toBe("no_handler");
+    expect(result.delivered).toBe(false);
     expect(errors).toEqual([]);
   });
 });
@@ -456,6 +457,17 @@ describe("dispatchAction — function calls", () => {
     expect(errors[0]!.error.message).toBe(
       "Function 'noSuchFunction' has no local implementation and no outbound listener is available",
     );
+  });
+
+  test("omitting activation does not imply a press", async () => {
+    const { processor, opened } = createSurfaceProcessor();
+    const result = await processor.dispatchAction({
+      surfaceId: "s1",
+      sourceComponentId: "link",
+      actionPayload: { functionCall: { "@call": "openUrl", args: { url: "https://example.test/" } } },
+    });
+    expect(result.kind).toBe("failed");
+    expect(opened).toEqual([]);
   });
 
   test("refuses a function that requires user activation without activation", async () => {

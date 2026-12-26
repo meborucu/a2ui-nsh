@@ -3,7 +3,7 @@
  *
  * `src` binds to the SVG markup xlarge's server drew (`<svg ...>`): it is
  * drawn as an `image/svg+xml` data URI picture, so nothing in it runs. A `src`
- * that already is a safe picture URL is drawn as it is. Without a drawing, or
+ * with a remote URL needs host approval. Without a drawing, or
  * when the drawing fails, `link` (a data binding) is encoded with the pure
  * encoder in `model.ts` and its modules are drawn on a `Canvas`, dark on light
  * with the four-module quiet zone scanners need.
@@ -23,6 +23,7 @@ import {
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
 import type { A2uiComponentRenderer } from "../../renderer/registry";
+import { approvedPicture } from "./picture_policy";
 import { sanitizeMediaUrl } from "../basic/media_url";
 import { readGuard, type ResolvedXlargeOptions } from "./context";
 import { encodeQr, guardShown } from "./model";
@@ -36,11 +37,14 @@ const QUIET_ZONE = 4;
  * The picture URL for a bound `src`: SVG markup becomes an
  * `image/svg+xml` data URI; anything else must already be a safe URL.
  */
-export function qrPictureUrl(value: unknown): string | undefined {
+export function qrPictureUrl(
+  value: unknown,
+  allow?: ResolvedXlargeOptions["allowRemoteImage"],
+): string | undefined {
   if (typeof value === "string" && value.includes("<svg")) {
     return sanitizeMediaUrl(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(value.trim())}`);
   }
-  return sanitizeMediaUrl(value);
+  return approvedPicture(sanitizeMediaUrl(value), allow, "direct");
 }
 
 export function createXlargeQrCode(
@@ -55,7 +59,7 @@ export function createXlargeQrCode(
 
     const failedSrc = signal<string | undefined>(undefined);
     const src = computed(() => {
-      const url = qrPictureUrl(unwrapBinding(srcProp()));
+      const url = qrPictureUrl(unwrapBinding(srcProp()), options.allowRemoteImage);
       return url !== undefined && url !== failedSrc() ? url : undefined;
     });
     const link = computed(() => unwrapOptionalString(linkProp()));

@@ -39,19 +39,21 @@ export const BUTTON_FOREGROUND: Readonly<
 /**
  * Sends the xlarge action `name` with the literal `context` from the node
  * `props` draws. Resolves to true when the action went out as an event.
+ * This requires a host handler and its acceptance.
  */
 export async function sendXlargeAction(
   props: A2uiComponentProps,
   name: string,
   context: Readonly<Record<string, unknown>>,
+  origin: "press" | "automatic" = "press",
 ): Promise<boolean> {
   try {
     const result = await props.store.resolver.dispatchNodeAction(
       props.node,
       eventPayload(name, context),
-      { userActivation: true },
+      { userActivation: origin === "press" },
     );
-    return result.kind === "event";
+    return result.kind === "event" && result.delivered === true;
   } catch {
     return false;
   }
@@ -70,12 +72,11 @@ export async function sendXlargeActionWithAfter(
   onSent?: () => void,
 ): Promise<boolean> {
   const sent = await sendXlargeAction(props, name, context);
-  if (sent) {
-    onSent?.();
-  }
+  if (!sent) return false;
   const next = screenAction(after());
-  if (sent && next !== undefined) {
-    await sendXlargeAction(props, next, {});
+  onSent?.();
+  if (next !== undefined) {
+    await sendXlargeAction(props, next, {}, "automatic");
   }
   return sent;
 }
