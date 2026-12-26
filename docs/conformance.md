@@ -25,7 +25,24 @@ just conformance /path/to/google-A2UI
 
 ## Stage Coverage (C1–C6)
 
-Last measured on `nsh 0.11.0 (02c8f4f)` against `google/A2UI` `36725ee` (2026-12-26), with the same counts as on `nsh 0.7.2` (2026-11-27): **28/28 test suites pass** (`715` upstream cases passed, `0` failed, `51` documented skips across 30 YAML files, `0` adapter conformance skips, plus capability-sandbox denial tests). Following `MessageProcessor.addCatalog` added `core/add_catalog.yaml` (3 cases) to the run, which passed 27/27 suites and `712` cases before. Against the previous pin `496df0e` the same run passed `705` cases; the 7 new ones are in `core/rpc_functions.yaml` (33 → 40). See [`google/A2UI` `36725ee`](#googlea2ui-36725ee-measured-2026-11-27).
+Last measured on `nsh 0.11.1 (9b9260c)` against `google/A2UI` `36725ee` (2026-12-26), with the C5 harness's `invoke` step marked as a press ([why, and the result without it](#nsh-0111-upgrade-2026-12-26)) and the same counts as on `nsh 0.7.2` (2026-11-27): **28/28 test suites pass** (`715` upstream cases passed, `0` failed, `51` documented skips across 30 YAML files, `0` adapter conformance skips, plus capability-sandbox denial tests). Following `MessageProcessor.addCatalog` added `core/add_catalog.yaml` (3 cases) to the run, which passed 27/27 suites and `712` cases before. Against the previous pin `496df0e` the same run passed `705` cases; the 7 new ones are in `core/rpc_functions.yaml` (33 → 40). See [`google/A2UI` `36725ee`](#googlea2ui-36725ee-measured-2026-11-27).
+
+## `nsh 0.11.1` upgrade (2026-12-26)
+
+The pin moves from `nsh 0.11.0` (`02c8f4f`) to `nsh 0.11.1` (`9b9260c`), a release of fixes and speed only: its notes name no breaking change and no new API, and nothing in this repository needed a code or test change. The breaking changes since 0.10.1 are those of 0.11.0, listed in the next section.
+
+| Check (Linux x86_64) | `nsh 0.11.1` |
+|---|---|
+| `just check` | Pass: 5 projects |
+| `just test` | Pass: 137 test files, 1988 tests plus 6 conformance-root checks |
+| `just conformance` (`google/A2UI` `36725ee`), `invoke` step not marked as a press | 27/28 suites: `function_action_without_event` in `core/node_resolution.yaml` fails |
+| `just conformance`, `invoke` step marked as a press | Pass: 28/28 suites, 715 cases passed, 51 documented skips |
+| `just build` | Pass |
+| `just test-tui` | Pass: 23/23 |
+| `just test-web` | Pass: 21/21 (headless Chrome 159) |
+| `just package-tui`, `just package-web`, `just walk-macos`, `--target ios` / `--target android` | Not run |
+
+The one failing suite does not come from `nsh`: 0.11.0 gives the same 27/28 on `820d579`. Since #20 (`6e1479d`) `userActivation` is `false` when a caller leaves it out, and the C5 harness (`tests/conformance/c5_resolver_scaling.suite.ts`) did not say that its `invoke` step is a press, so `openUrl` was refused.
 
 ## `nsh 0.11.0` upgrade (2026-12-26)
 
@@ -49,6 +66,8 @@ The pin moves from `nsh 0.10.1` (`b799cb0`) to `nsh 0.11.0` (`02c8f4f`). The rel
 | `DiffView` annotations, GPU views, Rust API changes | Not used: no `DiffView`, GPU view or Rust crate. |
 
 ## Results on `nsh 0.11.0` (2026-12-26, Linux x86_64)
+
+Measured on `07baee9`, before #20.
 
 | Check | `nsh 0.10.1` | `nsh 0.11.0` |
 |---|---|---|
