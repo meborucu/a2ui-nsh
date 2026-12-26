@@ -46,6 +46,8 @@ just run-tui
 nsh run examples/erp-customers --target tui
 # or run a prebuilt bundle:
 just build && nsh-tui-host --bundle target/erp-release/bundle.js
+# or package it and start the packaged app:
+just package-tui && "target/erp-tui/ERP Customers/erpcustomers"
 ```
 
 Run the automated TUI suite (18-component catalog + ERP walk at `120 × 40` and `80 × 24` cells) and inspect the rendered cell-grid snapshots (`target/walk-tui/*.json` and plain-text `target/walk-tui/*.txt`):
