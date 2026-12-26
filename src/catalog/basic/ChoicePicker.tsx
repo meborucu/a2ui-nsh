@@ -194,20 +194,15 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
   };
 
   return (
+    // Outer View carries `hidden` and the live region, which cover the options and
+    // their feedback, and `weight`; the named group of options takes the rest.
     <View
       testID={props.testId}
       class="gap-2"
       style={weightStyle(weightProp())}
       role={a11y().live === "assertive" ? "alert" : undefined}
-      accessibilityDescription={a11yProps().accessibilityDescription}
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
-      accessibilityState={
-        checkState().isInvalid ? { invalid: true } : undefined
-      }
-      accessibilityDescribedBy={
-        checkState().results.length > 0 ? feedbackRef() : null
-      }
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
     >
       <If when={labelText().length > 0}>
@@ -254,6 +249,13 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
                 <RadioGroup
                   testID={`${props.testId}:group`}
                   accessibilityLabel={effectiveLabel()}
+                  accessibilityDescription={a11yProps().accessibilityDescription}
+                  accessibilityState={
+                    checkState().isInvalid ? { invalid: true } : undefined
+                  }
+                  accessibilityDescribedBy={
+                    checkState().results.length > 0 ? feedbackRef() : null
+                  }
                   class="gap-1"
                 >
                   <Each of={visibleOptions()} key={(opt) => opt.value}>
@@ -296,6 +298,13 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
                 testID={`${props.testId}:group`}
                 role="group"
                 accessibilityLabel={effectiveLabel()}
+                accessibilityDescription={a11yProps().accessibilityDescription}
+                accessibilityState={
+                  checkState().isInvalid ? { invalid: true } : undefined
+                }
+                accessibilityDescribedBy={
+                  checkState().results.length > 0 ? feedbackRef() : null
+                }
                 class="gap-1"
               >
                 <Each of={visibleOptions()} key={(opt) => opt.value}>
@@ -355,6 +364,13 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
             testID={`${props.testId}:group`}
             role="group"
             accessibilityLabel={effectiveLabel()}
+            accessibilityDescription={a11yProps().accessibilityDescription}
+            accessibilityState={
+              checkState().isInvalid ? { invalid: true } : undefined
+            }
+            accessibilityDescribedBy={
+              checkState().results.length > 0 ? feedbackRef() : null
+            }
             class="flex-row flex-wrap gap-2"
           >
             <Each of={visibleOptions()} key={(opt) => opt.value}>

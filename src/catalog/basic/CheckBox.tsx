@@ -109,21 +109,14 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
   });
 
   return (
-    // Outer View carries `description`, `hidden`, `invalid`, `describedBy`, and
-    // `android` live region omitted from `nsh/base` `ComponentHostProps` (Spec 001 §3 Gap #1).
+    // Outer View carries `hidden` and the live region, which cover the checkbox
+    // and its feedback, and `weight`; the checkbox itself takes the rest.
     <View
       testID={`${props.testId}:container`}
       class="gap-1"
       style={weightStyle(weightProp())}
-      accessibilityDescription={a11yProps().accessibilityDescription}
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
-      accessibilityState={
-        checkState().isInvalid ? { invalid: true } : undefined
-      }
-      accessibilityDescribedBy={
-        checkState().results.length > 0 ? feedbackRef() : null
-      }
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
     >
       <Checkbox
@@ -131,6 +124,11 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
         checked={isChecked()}
         role={a11yProps().role}
         accessibilityLabel={effectiveLabel()}
+        accessibilityDescription={a11yProps().accessibilityDescription}
+        invalid={checkState().isInvalid}
+        accessibilityDescribedBy={
+          checkState().results.length > 0 ? feedbackRef() : null
+        }
         class="group min-h-[44px] flex-row items-center gap-2.5 py-2 focus-visible:outline-2"
         indicatorClass={indicatorClass()}
         indicator={

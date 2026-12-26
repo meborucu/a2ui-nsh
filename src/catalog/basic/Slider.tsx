@@ -5,7 +5,7 @@
  * `DynamicNumber` `value`, division-count `steps` translation (`step = (max - min) / steps`,
  * or continuous `step={0}` when omitted), optional `label`, `weight`,
  * `Checkable` `@checks` via `ValidationFeedback`, and full `@accessibility`
- * plumbing via an outer `<View>` container (Spec 002 §1 & §3 Gap #8).
+ * plumbing on the slider and an outer `<View>` container.
  */
 
 import {
@@ -257,8 +257,10 @@ export function BasicSlider(props: A2uiComponentProps): JSX.Element {
   );
 
   return (
-    // Outer View carries `description`, `hidden`, `invalid`, `describedBy`, and
-    // `android` live region omitted from `nsh/base` `ComponentHostProps` (Spec 002 §3 Gap #8).
+    // Outer View carries `hidden` and the live region, which cover the slider
+    // and its feedback, and `weight`. `description` and `invalid` stay here too:
+    // `nsh/base` `Slider` puts them on its own outer box, not on the adjustable
+    // node (`measured/host_a11y.test.tsx`).
     <View
       testID={`${props.testId}:container`}
       class="w-full gap-1"
@@ -269,9 +271,6 @@ export function BasicSlider(props: A2uiComponentProps): JSX.Element {
       importantForAccessibility={a11yProps().importantForAccessibility}
       accessibilityState={
         checkState().isInvalid ? { invalid: true } : undefined
-      }
-      accessibilityDescribedBy={
-        checkState().results.length > 0 ? feedbackRef() : null
       }
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
     >
@@ -303,6 +302,9 @@ export function BasicSlider(props: A2uiComponentProps): JSX.Element {
         step={stepValue()}
         value={currentValue()}
         accessibilityLabel={effectiveLabel() ?? null}
+        accessibilityDescribedBy={
+          checkState().results.length > 0 ? feedbackRef() : null
+        }
         class="w-full"
         trackClass="h-10 w-full justify-center"
         indicatorClass="h-2 w-full rounded-full bg-muted"
