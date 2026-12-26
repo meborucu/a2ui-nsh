@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - xlarge `Field` follows `when`, dropping a hidden field's draft value, and `Metric` draws a Basic Catalog `icon` decoratively beside its label.
 - `sanitizeMediaUrl` accepts an upper- or mixed-case `asset:` scheme (`ASSET:`, `Asset:`) and returns the URL unchanged, since URL schemes are case-insensitive (RFC 3986 §3.1); other schemes and asset URLs without a `/` path stay refused.
 - `resolveLocalRef` accepts an array index only as RFC 6901 `0` or `[1-9][0-9]*`, so `01` and an empty token no longer resolve.
+- A string property bound straight to an object or a list (`text: {"@path": "/o"}`) shows its JSON, `{"k":1}`, as `formatString` already did, instead of `[object Object]`. The change is in `unwrapString` and `unwrapOptionalString`, so every component that reads its text through them follows.
 - The phone app pads for the safe area (notch and home indicator), and the form `Scroll`s set `keyboardShouldPersistTaps="handled"` so the first Save tap after typing is not swallowed. xlarge `Detail` clamps a long value to one line with an ellipsis instead of breaking an address mid-word (`src/catalog/xlarge/Detail.tsx`).
 - A `createSurface` `metadata`, `callRendererFunction` `callFunction.args`,
   and an `agentFunctionResponse` `value` are now held to the global depth

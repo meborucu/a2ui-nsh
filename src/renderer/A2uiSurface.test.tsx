@@ -1,5 +1,7 @@
 import { describe, expect, open, test } from "nsh/test";
 import { BASIC_CATALOG_V1_ID } from "../core/catalog";
+import { ResolvedBinding } from "../core/resolver";
+import { unwrapOptionalString, unwrapString } from "./A2uiSurface";
 import { ComponentRegistry } from "./registry";
 import { MOCK_XLARGE_CATALOG_ID } from "./test_harness";
 
@@ -237,5 +239,52 @@ describe("A2uiSurface & multi-catalog resolution", () => {
       .posts()
       .filter((p) => p.name === "a2ui.error" || p.name === "a2ui.exception");
     expect(errorPosts.length).toBeGreaterThan(0);
+  });
+});
+
+describe("string values bound to the data model", () => {
+  test("unwrapString and unwrapOptionalString give an object or a list as JSON", () => {
+    for (const unwrap of [unwrapString, unwrapOptionalString]) {
+      expect(unwrap(new ResolvedBinding({ k: 1 }))).toBe('{"k":1}');
+      expect(unwrap([1, { z: 2 }])).toBe('[1,{"z":2}]');
+      expect(unwrap(new ResolvedBinding(1.5))).toBe("1.5");
+      expect(unwrap(false)).toBe("false");
+      expect(unwrap("plain")).toBe("plain");
+    }
+    expect(unwrapString(null)).toBe("");
+    expect(unwrapOptionalString(null)).toBeUndefined();
+    expect(unwrapOptionalString("")).toBeUndefined();
+  });
+
+  test("a direct binding draws an object as formatString does", async () => {
+    const app = await open(HARNESS, {
+      platform: "macos",
+      host: {
+        params: {
+          messages: [
+            {
+              version: "1.0",
+              createSurface: {
+                surfaceId: "s_obj",
+                catalogId: BASIC_CATALOG_V1_ID,
+                dataModel: { o: { k: 1 }, l: [1, { z: 2 }] },
+                components: [
+                  { id: "root", component: "Column", children: ["a", "b", "c"] },
+                  { id: "a", component: "Text", variant: "caption", text: { "@path": "/o" } },
+                  {
+                    id: "b",
+                    component: "Text",
+                    variant: "caption",
+                    text: { "@call": "formatString", args: { value: "${/o}" } },
+                  },
+                  { id: "c", component: "Text", variant: "caption", text: { "@path": "/l" } },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+    expect(app.texts()).toEqual(['{"k":1}', '{"k":1}', '[1,{"z":2}]']);
   });
 });

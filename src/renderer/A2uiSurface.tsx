@@ -16,6 +16,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "nsh";
+import { stringifyInterpolatedValue } from "../core/expression";
 import { ResolvedBinding, type ComponentNode } from "../core/resolver";
 import type { SurfaceSignalStore } from "../store/surface_store";
 import type { AccessibilitySnapshot } from "./accessibility";
@@ -47,22 +48,17 @@ export function unwrapBinding<T = unknown>(value: unknown): T | undefined {
   return value as T | undefined;
 }
 
-/** Unwraps a dynamic string binding, coercing nullish values to `""`. */
+/**
+ * Unwraps a dynamic string binding by the rules `formatString` uses: nullish
+ * values give `""`, an object or a list gives its JSON.
+ */
 export function unwrapString(value: unknown): string {
-  const raw = unwrapBinding(value);
-  if (raw === undefined || raw === null) {
-    return "";
-  }
-  return typeof raw === "string" ? raw : String(raw);
+  return stringifyInterpolatedValue(unwrapBinding(value));
 }
 
 /** Unwraps an optional dynamic string binding, returning `undefined` when empty/nullish. */
 export function unwrapOptionalString(value: unknown): string | undefined {
-  const raw = unwrapBinding(value);
-  if (raw === undefined || raw === null) {
-    return undefined;
-  }
-  const str = typeof raw === "string" ? raw : String(raw);
+  const str = unwrapString(value);
   return str.length > 0 ? str : undefined;
 }
 
