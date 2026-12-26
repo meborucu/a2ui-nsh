@@ -1160,3 +1160,89 @@ describe("NodeResolver actions", () => {
     expect(h.sent.map((a) => a.name)).toEqual(["late"]);
   });
 });
+
+describe("NodeResolver formatString with a template from the data model", () => {
+  const TEXT_FROM_TPL = {
+    text: { "@call": "formatString", args: { value: { "@path": "/tpl" } } },
+  };
+  const textOf = (node: ComponentNode | undefined): unknown =>
+    (node?.props["text"] as ResolvedBinding).value;
+
+  test("a path named by the bound template updates the text", () => {
+    const h = harness({ tpl: "Hi ${/name}", name: "Ada" });
+    h.surface.upsertComponents([comp("root", "Text", TEXT_FROM_TPL)]);
+    const root = h.resolver().rootNode;
+    expect(textOf(root)).toBe("Hi Ada");
+    h.surface.dataModel.set("/name", "Grace");
+    expect(textOf(root)).toBe("Hi Grace");
+  });
+
+  test("a new template brings its own paths and drops the old ones", () => {
+    const h = harness({ tpl: "Hi ${/name}", name: "Ada", city: "Izmir" });
+    h.surface.upsertComponents([comp("root", "Text", TEXT_FROM_TPL)]);
+    const resolver = h.resolver();
+    const root = resolver.rootNode!;
+    h.surface.dataModel.set("/tpl", "In ${/city}");
+    expect(textOf(root)).toBe("In Izmir");
+
+    let notified = 0;
+    root.onPropsChange(() => {
+      notified += 1;
+    });
+    const watched = (
+      resolver as unknown as {
+        records: Map<unknown, { watchedPaths: Map<string, unknown> }>;
+      }
+    ).records.get(root)!.watchedPaths;
+    expect([...watched.keys()].sort()).toEqual(["/city", "/tpl"]);
+    h.surface.dataModel.set("/name", "Grace");
+    expect(notified).toBe(0);
+    h.surface.dataModel.set("/city", "Ankara");
+    expect(textOf(root)).toBe("In Ankara");
+    expect(notified).toBe(1);
+  });
+
+  test("a relative path in the template follows the node scope", () => {
+    const h = harness({ tpl: "Hi ${name}", rows: [{ name: "Ada" }] });
+    h.surface.upsertComponents([
+      comp("root", "Column", { children: { path: "/rows", componentId: "row" } }),
+      comp("row", "Text", TEXT_FROM_TPL),
+    ]);
+    const row = kids(h.resolver().rootNode)[0];
+    expect(textOf(row)).toBe("Hi Ada");
+    h.surface.dataModel.set("/rows/0/name", "Grace");
+    expect(textOf(row)).toBe("Hi Grace");
+  });
+
+  test("a template inside a check and an accessibility label updates too", () => {
+    const h = harness({ tpl: "${/ok}", ok: "false" });
+    const call = TEXT_FROM_TPL.text;
+    h.surface.upsertComponents([
+      {
+        ...comp(
+          "root",
+          "TextField",
+          { label: "L", value: "x" },
+          { accessibility: { label: call } },
+        ),
+        checks: [{ condition: call, message: "No." }],
+      },
+    ]);
+    const root = h.resolver().rootNode!;
+    expect(root.props["isValid"]).toBe(false);
+    expect(root.accessibility?.["label"]).toBe("false");
+    h.surface.dataModel.set("/ok", "true");
+    expect(root.props["isValid"]).toBe(true);
+    expect(root.accessibility?.["label"]).toBe("true");
+  });
+
+  test("a malformed or missing template adds no path and does not throw", () => {
+    const h = harness({ tpl: "Hi ${/a b}", name: "Ada" });
+    h.surface.upsertComponents([comp("root", "Text", TEXT_FROM_TPL)]);
+    const root = h.resolver().rootNode;
+    h.surface.dataModel.delete("/tpl");
+    expect(textOf(root)).toBe("");
+    h.surface.dataModel.set("/tpl", "Hi ${/name}");
+    expect(textOf(root)).toBe("Hi Ada");
+  });
+});

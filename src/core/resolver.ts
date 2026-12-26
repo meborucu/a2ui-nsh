@@ -950,6 +950,50 @@ function collectDynamicPaths(
   }
 }
 
+/**
+ * Collects the paths named inside a `formatString` template that is itself
+ * dynamic (such as `value: {"@path": "/tpl"}`). `collectDynamicPaths` sees only
+ * where the template comes from; its own `${...}` paths are known once it is
+ * resolved. `Action` payloads are skipped: they evaluate lazily.
+ */
+function collectResolvedTemplatePaths(
+  value: unknown,
+  scope: CanonicalPointer,
+  evalCtx: FunctionExecutionContext,
+  out: Set<CanonicalPointer>,
+): void {
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      collectResolvedTemplatePaths(value[i], scope, evalCtx, out);
+    }
+    return;
+  }
+  if (!isPlainObject(value) || isActionObject(value)) {
+    return;
+  }
+  if (isV1FunctionCall(value) && value["@call"] === "formatString") {
+    const args = value["args"];
+    const source = isPlainObject(args) ? args["value"] : undefined;
+    if (typeof source === "object" && source !== null) {
+      try {
+        const template = evaluateDynamicValue(source, evalCtx);
+        if (typeof template === "string") {
+          collectPathsFromExpressionParts(
+            parseExpressionTemplate(template),
+            scope,
+            out,
+          );
+        }
+      } catch {
+        // A template that cannot be resolved or parsed names no path.
+      }
+    }
+  }
+  for (const val of Object.values(value)) {
+    collectResolvedTemplatePaths(val, scope, evalCtx, out);
+  }
+}
+
 function isActionObject(value: unknown): value is Record<string, unknown> {
   if (!isPlainObject(value)) {
     return false;
@@ -2136,6 +2180,14 @@ export class NodeResolver {
       }
     }
     record.childEdges = newEdges;
+
+    // A `formatString` template read from the data brings its own paths.
+    collectResolvedTemplatePaths(
+      [model.properties, model.checks, model.accessibility],
+      record.node.dataPath,
+      evalCtx,
+      deps,
+    );
 
     // Reconcile per-node deduplicated `DataModel` path subscriptions.
     this.syncSubscriptions(record, deps);
