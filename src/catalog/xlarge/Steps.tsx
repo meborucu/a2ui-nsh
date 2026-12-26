@@ -46,17 +46,22 @@ export function createXlargeSteps(
       of: null,
       at: new Set(),
     });
-    const isTaken = (index: number): boolean => taken().of === raw() && taken().at.has(index);
-    const asking = signal<number | null>(null);
+    const isTaken = (index: number): boolean => taken().of === answered() && taken().at.has(index);
+    const question = signal<{ of: unknown; index: number } | null>(null);
+    const asking = computed(() => {
+      const current = question();
+      return current !== null && current.of === answered() ? current.index : null;
+    });
     const sending = signal(false);
 
     const take = async (index: number, step: AgentStep): Promise<void> => {
-      asking.set(null);
+      if (asking() !== index) return;
+      question.set(null);
       if (sending()) {
         return;
       }
       sending.set(true);
-      const of = raw();
+      const of = answered();
       try {
         if (await sendXlargeAction(props, step.action, step.input)) {
           const before = taken().of === of ? taken().at : new Set<number>();
@@ -121,7 +126,7 @@ export function createXlargeSteps(
                           accessibilityLabel={`${t("agents.action.take")}: ${step().name}`}
                           disabled={sending() || asking() !== null}
                           class={BUTTON_CLASS.secondary}
-                          onPress={() => asking.set(step().index)}
+                          onPress={() => question.set({ of: answered(), index: step().index })}
                         >
                           <Text class={BUTTON_TEXT_CLASS.secondary}>{t("agents.action.take")}</Text>
                         </Button>
@@ -153,7 +158,7 @@ export function createXlargeSteps(
                         onYes={() => {
                           void take(step().index, step());
                         }}
-                        onCancel={() => asking.set(null)}
+                        onCancel={() => question.set(null)}
                       />
                     </If>
                   </View>

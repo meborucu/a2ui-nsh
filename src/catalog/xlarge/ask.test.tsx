@@ -14,6 +14,7 @@ import {
   BUTTON_FOREGROUND,
   BUTTON_TEXT_CLASS,
   sendXlargeAction,
+  sendXlargeActionWithAfter,
 } from "./ask";
 import type { ButtonVariant } from "./model";
 
@@ -80,7 +81,7 @@ if (suite !== null) {
 
   describe("sendXlargeAction", () => {
     test("dispatches the event payload on the node with user activation and resolves true", async () => {
-      const { props, calls } = fakeProps({ kind: "event", envelope: {} });
+      const { props, calls } = fakeProps({ kind: "event", envelope: {}, delivered: true });
       const sent = await sendXlargeAction(props, "crm.delete", { id: "d1" });
       expect(sent).toBe(true);
       expect(calls).toEqual([
@@ -89,6 +90,14 @@ if (suite !== null) {
           payload: { event: { name: "crm.delete", context: { id: "d1" } } },
           options: { userActivation: true },
         },
+      ]);
+    });
+
+    test("a follow-up screen has no user activation", async () => {
+      const { props, calls } = fakeProps({ kind: "event", delivered: true });
+      await sendXlargeActionWithAfter(props, "save", {}, () => "list");
+      expect(calls.map((call) => call.options)).toEqual([
+        { userActivation: true }, { userActivation: false },
       ]);
     });
 
@@ -124,7 +133,7 @@ if (suite !== null) {
         nested: { "@action": "go", list: [{ "@path": "/x" }] },
         literal: "$.name",
       };
-      const { props, calls } = fakeProps({ kind: "event", envelope: {} });
+      const { props, calls } = fakeProps({ kind: "event", envelope: {}, delivered: true });
       await sendXlargeAction(props, "crm.delete", context);
       expect(calls[0]!.payload).toEqual({
         event: {

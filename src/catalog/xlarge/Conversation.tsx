@@ -96,12 +96,14 @@ export function createXlargeConversation(
       if (sending()) {
         return false;
       }
+      const record = around().record;
+      const target = screen();
       sending.set(true);
       try {
         const sent = await sendXlargeAction(props, name, context);
-        const again = screenAction(screen());
-        if (sent && again !== undefined && around().record !== "") {
-          await sendXlargeAction(props, again, { id: around().record });
+        const again = screenAction(target);
+        if (sent && again !== undefined && record !== "" && record === around().record && target === screen()) {
+          await sendXlargeAction(props, again, { id: record }, "automatic");
         }
         return sent;
       } finally {
@@ -113,15 +115,18 @@ export function createXlargeConversation(
       if (!ready() || text().trim() === "") {
         return;
       }
+      const submitted = text();
+      const recipients = tell();
+      const talk = around().talk;
       void send("talk.write", {
         kind: kind(),
         id: around().record,
         screen: screen(),
         label: scalar(unwrapBinding(calledProp())),
-        text: text(),
-        tell: [...tell()],
+        text: submitted,
+        tell: [...recipients],
       }).then((sent) => {
-        if (sent) {
+        if (sent && talk === around().talk && submitted === text() && recipients === tell()) {
           text.set("");
           tell.set([]);
           telling.set(false);

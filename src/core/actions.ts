@@ -71,7 +71,12 @@ export interface DispatchedActionEnvelope {
   readonly action: DispatchedActionBody;
 }
 
-export type ActionHandler = (envelope: DispatchedActionEnvelope) => void;
+/**
+ * Returning normally accepts the action synchronously. For asynchronous
+ * delivery return a promise that settles on acknowledgement. Return false
+ * or reject to refuse. Other return values from legacy listeners are ignored.
+ */
+export type ActionHandler = (envelope: DispatchedActionEnvelope) => unknown;
 
 export interface DispatchActionOptions {
   readonly rpc: RpcManager;
@@ -83,7 +88,7 @@ export interface DispatchActionOptions {
   readonly scope?: string;
   readonly collectionIndices?: readonly number[];
   readonly metadata?: unknown;
-  /** User activation state for `requiresUserActivation` checks. Default: `true`. */
+  /** User activation state for `requiresUserActivation` checks. Default: `false`. */
   readonly userActivation?: boolean;
   readonly locale?: string;
   readonly openUrl?: UrlOpener;
@@ -94,7 +99,7 @@ export interface DispatchActionOptions {
 }
 
 export type ActionDispatchResult =
-  | { readonly kind: "event"; readonly envelope: DispatchedActionEnvelope }
+  | { readonly kind: "event"; readonly delivered: boolean; readonly envelope: DispatchedActionEnvelope }
   | { readonly kind: "functionCall"; readonly value: unknown }
   | { readonly kind: "cancelled" }
   | { readonly kind: "failed" };
@@ -256,7 +261,7 @@ export async function dispatchAction(
     dataModel,
     actionPayload,
     scope = "/",
-    userActivation = true,
+    userActivation = false,
     locale,
     openUrl,
     nowIso = DEFAULT_CLOCK,
@@ -479,8 +484,12 @@ async function dispatchEventAction(
     action: body,
   };
 
-  onAction?.(envelope);
-  return { kind: "event", envelope };
+  // Callers can also build an envelope without a transport.
+  if (!onAction) return { kind: "event", envelope, delivered: false };
+  const accepted = await onAction(envelope);
+  if (isSurfaceAlive && !isSurfaceAlive()) return { kind: "cancelled" };
+  if (accepted === false) return { kind: "failed" };
+  return { kind: "event", envelope, delivered: true };
 }
 
 async function dispatchFunctionCallAction(

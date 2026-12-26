@@ -235,18 +235,26 @@ function XlargeHarnessApp(): JSX.Element {
     announce: (message) => safePost("a2ui.announce", { message }),
   });
 
+  let settle: ((accepted: boolean) => void) | undefined;
+  host.on("a2ui.settle", (value) => settle?.(value === true));
   const store = new A2uiStore({
     catalogs,
     functionRegistry: FunctionRegistry.withBasicV1(),
     strictMode: params["strictMode"] === true,
     skipValidation: params["skipValidation"] === true,
     nowIso: () => "2026-11-23T00:00:00.000Z",
-    onAction: (envelope) => {
+    onAction: params["noHandler"] === true ? undefined : (envelope) => {
       if (refusesAction(envelope.action.name)) {
         safePost("a2ui.refusedAction", envelope);
         throw new Error("action refused by the test host");
       }
       safePost("a2ui.action", envelope);
+      if (params["reject"] === envelope.action.name) {
+        return Promise.reject(new Error("delivery failed"));
+      }
+      if (params["defer"] === envelope.action.name) {
+        return new Promise<boolean>((resolve) => { settle = resolve; });
+      }
     },
     onError: (envelope) => safePost("a2ui.error", envelope),
   });

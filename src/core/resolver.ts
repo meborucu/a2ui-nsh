@@ -1686,7 +1686,7 @@ export class NodeResolver {
     rawAction: unknown,
     options?: NodeActionDispatchOptions,
   ): Promise<ActionDispatchResult> {
-    const userActivation = options?.userActivation ?? true;
+    const userActivation = options?.userActivation ?? false;
     const collectionIndices = deriveCollectionIndicesFromScope(
       node.dataPath,
       this.surface.dataModel,

@@ -213,7 +213,7 @@ export function createXlargeArrange(
           const sent = await sendXlargeAction(props, name, context);
           const after = screenAction(unwrapOptionalString(afterProp()));
           if (sent && after !== undefined) {
-            await sendXlargeAction(props, after, {});
+            await sendXlargeAction(props, after, {}, "automatic");
           }
         } finally {
           sending.set(false);

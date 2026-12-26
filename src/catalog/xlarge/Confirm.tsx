@@ -63,7 +63,7 @@ export function createXlargeConfirm(
         asking.set(next.asking);
         const after = screenAction(unwrapOptionalString(afterProp()));
         if (after !== undefined) {
-          await sendXlargeAction(props, after, {});
+          await sendXlargeAction(props, after, {}, "automatic");
         }
       } finally {
         sending.set(false);
