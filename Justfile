@@ -217,6 +217,25 @@ package-web:
     fi
     ls -lh "${bundle_dir}"
 
+# Package examples/erp-customers for the terminal of this OS and processor into target/erp-tui/ and verify its files.
+[group('build')]
+package-tui:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! nsh component list 2>&1 | grep -Eq '^tui[[:space:]]+installed'; then
+      echo "nsh 'tui' runtime is not installed. Run: nsh component add tui" >&2
+      exit 1
+    fi
+    # nsh package replaces its own "ERP Customers" folder and archive.
+    mkdir -p target/erp-tui
+    nsh package examples/erp-customers --target tui --out target/erp-tui
+    bundle_dir="target/erp-tui/ERP Customers"
+    if [ ! -x "${bundle_dir}/erpcustomers" ] || [ ! -f "${bundle_dir}/nsh/bundle.nshc" ] || [ ! -f "${bundle_dir}/nsh/capabilities.json" ] || [ ! -f "${bundle_dir}.tar.gz" ]; then
+      echo "Expected packaged terminal app under ${bundle_dir}/ and ${bundle_dir}.tar.gz" >&2
+      exit 1
+    fi
+    ls -lh target/erp-tui "${bundle_dir}" "${bundle_dir}/nsh"
+
 # Run upstream google-A2UI YAML conformance suites via nsh test.
 [group('test')]
 [positional-arguments]

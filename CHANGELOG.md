@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   created with, and an ID the processor already holds is refused with
   `A2uiCatalogError`. `just conformance` now runs `core/add_catalog.yaml`
   (28/28 suites, 715 cases passed).
+- `just package-tui` packages the ERP Customers example as a terminal app (`nsh package --target tui`) into `target/erp-tui/` and checks its files; the README says how to run and package the terminal target, and gap 14 in `docs/architecture.md` records what was measured on Linux with `nsh` 0.10.1.
 
 ### Fixed
 - An action is done only when the host took it: `onAction` may return a promise, and a pending one, a rejection or `false` keeps the form's draft and its retry key, the message being written, and a waiting step. A renderer with no `onAction` no longer shows a step as taken. What a person typed while an earlier save was on its way stays. A step that replaces another at the same place asks for its own confirmation.

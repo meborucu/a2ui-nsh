@@ -45,7 +45,7 @@ The ERP Customers example runs as a native AppKit application with `--target mac
 
 ### Terminal TUI
 
-The 18-component suite and ERP example run with `--target tui`. Terminal audio and video playback are unavailable, so `Video` and `AudioPlayer` show text fallback cards. Small canvas-based icons are omitted by the TUI renderer; icon-only buttons use their accessibility labels instead. `nsh` 0.10.0 lists the `tui` target for `nsh package`, but packaging was not tested; the walkthrough uses the host directly.
+The 18-component suite and ERP example run with `--target tui`. Terminal audio and video playback are unavailable, so `Video` and `AudioPlayer` show text fallback cards. Small canvas-based icons are omitted by the TUI renderer; icon-only buttons use their accessibility labels instead. The ERP example can also be packaged as a terminal app (`just package-tui`), measured on Linux x86_64 with `nsh` 0.10.1; macOS and Windows packages were not tested.
 
 ### Web/WASM
 
@@ -139,6 +139,19 @@ Terminal:
 just run-tui
 ```
 
+Package it as a terminal app into `target/erp-tui/`, then start it:
+
+```bash
+just package-tui
+"target/erp-tui/ERP Customers/erpcustomers"
+```
+
+The folder holds the executable and an `nsh/` folder with the bundle and its
+capabilities; keep them together. `ERP Customers.tar.gz` beside it holds the
+same files. The app runs from any directory and does not need `nsh` installed,
+but only on the operating system and processor it was packaged on. It needs an
+interactive terminal; `Ctrl+C` quits.
+
 Web development server:
 
 ```bash
@@ -192,6 +205,7 @@ Additional verification commands:
 ```bash
 just build       # Build release bytecode for the library and ERP example
 just walk-macos  # Run the native macOS walk and save screenshots
+just package-tui # Package the terminal example and verify its files
 just package-web # Package the static web example and verify its CSP
 ```
 
