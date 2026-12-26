@@ -104,14 +104,13 @@ export function BasicTabs(props: A2uiComponentProps): JSX.Element {
   }
 
   return (
-    // Outer View carries `description`, `hidden`, `android` live region, and `weight`
-    // that `nsh/base` `Tabs` omits from `ComponentHostProps` (Spec 001 §3 Gap #1).
+    // Outer View carries `hidden` and the live region, which cover the tab list
+    // and its panel, and `weight`; the tab list itself takes the rest.
     <View
       testID={props.testId}
       class="gap-3"
       style={weightStyle(weightProp())}
       role={a11y().live === "assertive" ? "alert" : undefined}
-      accessibilityDescription={a11yProps().accessibilityDescription}
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
@@ -120,6 +119,7 @@ export function BasicTabs(props: A2uiComponentProps): JSX.Element {
         <Tabs
           testID={`${props.testId}:tablist`}
           accessibilityLabel={a11y().label}
+          accessibilityDescription={a11yProps().accessibilityDescription}
           class="flex-row self-start gap-1 rounded-(--radius) bg-muted p-1"
           indicatorClass="inset-y-1 rounded-(--radius) bg-background"
         >

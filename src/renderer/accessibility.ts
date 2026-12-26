@@ -6,10 +6,10 @@
  *    `accessibilityDescription`, `accessibilityElementsHidden`, `role`,
  *    `accessibilityLiveRegion`) already exist in `nsh 0.8.0`, and
  *    `ComponentHostProps` carries them in `nsh 0.10.0`.
- *    `measured/host_a11y.test.tsx` checks only the default role, label,
- *    description and hiding of a `Button`; it never sets a custom role or
- *    live region. The transparent `<View>` wrappers stay in this move to
- *    avoid changing behavior.
+ *    `measured/host_a11y.test.tsx` measures which node of each host gets
+ *    them. The Basic Catalog passes a field to the host where it lands on the
+ *    control; the `<View>` around a control keeps `hidden` and the live region,
+ *    which also cover the `@checks` feedback beside it.
  * 2. Since `nsh 0.7.0` (#2816) the plain `accessibilityLiveRegion` view prop is
  *    read by the screen reader on Android, macOS, Windows, Linux and the web.
  *    iOS and the terminal still have no live regions, so there (and only there)
@@ -269,9 +269,10 @@ export function buildViewAccessibilityProps(
 }
 
 /**
- * Returns true when an `nsh/base` component requires a transparent `<View>`
- * wrapper for accessibility attributes (kept from `nsh` 0.7.2; 0.10.0 hosts
- * accept the props directly, but callers stay unchanged in this move).
+ * Returns true when any accessibility attribute is set, which on `nsh` 0.7.2
+ * meant that an `nsh/base` component needed a `<View>` around it. Hosts accept
+ * the props directly since 0.9.0 and no component here calls this; it stays
+ * because it is a public export.
  */
 export function needsAccessibilityWrapper(
   a11y: ResolvedAccessibility,

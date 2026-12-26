@@ -157,7 +157,7 @@ export function BasicText(props: A2uiComponentProps): JSX.Element {
         </Text>
       }
     >
-      {/* Wrap nsh/base TextView in View so full accessibility props apply (Spec 001 §3 Gap #1). */}
+      {/* The View is the accessible text; TextView, which could take these props too, only draws it. */}
       <View
         testID={props.testId}
         style={weightStyle(weightProp())}
