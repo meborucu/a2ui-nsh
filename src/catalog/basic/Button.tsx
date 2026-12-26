@@ -145,12 +145,13 @@ export function BasicButton(props: A2uiComponentProps): JSX.Element {
   };
 
   return (
-    // Outer View carries `hidden` and the live region, which cover the button
-    // and its feedback, and `weight`; the button itself takes the rest.
+    // Outer View carries `hidden` and the live region with its `alert` role, which
+    // cover the button and its feedback, and `weight`; the button takes the rest.
     <View
       testID={`${props.testId}:container`}
       class="gap-1"
       style={weightStyle(weightProp())}
+      role={a11y().live === "assertive" ? "alert" : undefined}
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
@@ -158,7 +159,7 @@ export function BasicButton(props: A2uiComponentProps): JSX.Element {
       <Button
         testID={props.testId}
         disabled={isDisabled()}
-        role={a11yProps().role}
+        role="button"
         accessibilityLabel={effectiveLabel()}
         accessibilityDescription={a11yProps().accessibilityDescription}
         onPress={handlePress}

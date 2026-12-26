@@ -196,11 +196,17 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
   return (
     // Outer View carries `hidden` and the live region, which cover the options and
     // their feedback, and `weight`; the named group of options takes the rest.
+    // With no visible option there is no group, so the box keeps the description.
     <View
       testID={props.testId}
       class="gap-2"
       style={weightStyle(weightProp())}
       role={a11y().live === "assertive" ? "alert" : undefined}
+      accessibilityDescription={
+        visibleOptions().length === 0
+          ? a11yProps().accessibilityDescription
+          : undefined
+      }
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
