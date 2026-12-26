@@ -23,6 +23,7 @@ export {
   coerceDynamicBoolean,
   evaluateCheckRules,
   isValidationResult,
+  normalizeCheckCondition,
   normalizeCheckRuleResult,
 } from "./coercion";
 

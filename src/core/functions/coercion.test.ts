@@ -305,4 +305,42 @@ describe("evaluateCheckRules", () => {
     expect(overridden.isValid).toBe(true);
     expect(overridden.validationErrors).toHaveLength(0);
   });
+
+  test("a data-bound condition keeps its own message over the rule message", () => {
+    const results: Record<string, unknown> = {
+      "/own": {
+        valid: false,
+        code: "EXPIRED_CARD",
+        message: "The card expired 05/24.",
+        severity: "warning",
+      },
+      "/none": { valid: false },
+      "/null": { valid: false, message: null },
+      "/bool": false,
+    };
+    const messageAt = (path: string, message?: string) =>
+      evaluateCheckRules(
+        [{ condition: { "@path": path }, message }],
+        (condition) => results[(condition as { "@path": string })["@path"]],
+      ).validationResult;
+
+    expect(messageAt("/own", "Card is not valid.")).toEqual({
+      valid: false,
+      code: "EXPIRED_CARD",
+      message: "The card expired 05/24.",
+      severity: "warning",
+    });
+    expect(messageAt("/none", "Card is not valid.")!.message).toBe("Card is not valid.");
+    expect(messageAt("/null", "Card is not valid.")!.message).toBe("Card is not valid.");
+    expect(messageAt("/bool", "Card is not valid.")!.message).toBe("Card is not valid.");
+    expect(messageAt("/none")!.message).toBe("Validation failed");
+  });
+
+  test("a function condition still shows the rule message", () => {
+    const state = evaluateCheckRules(
+      [{ condition: { "@call": "numeric", args: {} }, message: "Must be 18 or older." }],
+      () => ({ valid: false, message: "Minimum value is 18." }),
+    );
+    expect(state.validationErrors).toEqual(["Must be 18 or older."]);
+  });
 });

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "nsh/test";
-import { BASIC_CATALOG_V1_ID, Catalog, CatalogRegistry } from "./catalog";
+import {
+  BASIC_CATALOG_V1_ID,
+  Catalog,
+  CatalogRegistry,
+  buildV10BasicCatalogDocument,
+} from "./catalog";
 import { FunctionRegistry } from "./functions";
 import { MessageProcessor } from "./processor";
 import {
@@ -325,6 +330,38 @@ describe("rpc — callRendererFunction, callAgentFunction, routing, caching & li
     b1.dispose();
     b2.dispose();
     b3.dispose();
+    processor.dispose();
+  });
+
+  test("evaluateCheckRule keeps the message of a data-bound result, the rule's is the fallback", () => {
+    const processor = new MessageProcessor({
+      catalogs: [Catalog.fromJson(buildV10BasicCatalogDocument())],
+    });
+    processor.processMessages([
+      {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "s1",
+          catalogId: BASIC_CATALOG_V1_ID,
+          dataModel: {
+            own: { valid: false, message: "The card expired 05/24." },
+            none: { valid: false },
+            age: 15,
+          },
+        },
+      },
+    ]);
+    const messageOf = (condition: unknown): string => {
+      const check = processor.evaluateCheckRule("s1", condition, "From the rule.");
+      const { message } = check.validationResult;
+      check.dispose();
+      return message;
+    };
+    expect(messageOf({ "@path": "/own" })).toBe("The card expired 05/24.");
+    expect(messageOf({ "@path": "/none" })).toBe("From the rule.");
+    expect(
+      messageOf({ "@call": "numeric", args: { value: { "@path": "/age" }, min: 18 } }),
+    ).toBe("From the rule.");
     processor.dispose();
   });
 });

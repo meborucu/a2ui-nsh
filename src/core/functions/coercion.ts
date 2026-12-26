@@ -3,6 +3,7 @@
  * rules per `a2ui_protocol.md` §DynamicBoolean and CheckRule Coercion.
  */
 
+import { isV1DataBinding } from "../expression";
 import type {
   ComponentValidationState,
   NormalizedValidationResult,
@@ -89,6 +90,22 @@ export function normalizeCheckRuleResult(
 }
 
 /**
+ * Normalizes the evaluated `value` of a `CheckRule.condition`, choosing whose
+ * message is shown. A condition bound to the data model reads a result the agent
+ * or application wrote, so its own message is shown and `ruleMessage` is only the
+ * fallback. A function's message is a stock text, so `ruleMessage` replaces it.
+ */
+export function normalizeCheckCondition(
+  condition: unknown,
+  value: unknown,
+  ruleMessage?: string,
+): NormalizedValidationResult {
+  return isV1DataBinding(condition)
+    ? normalizeCheckRuleResult(value, undefined, ruleMessage)
+    : normalizeCheckRuleResult(value, ruleMessage);
+}
+
+/**
  * Evaluates a component's `@checks` list in declaration order and computes
  * `isValid`, `validationErrors`, `validationResults`, and `validationResult`.
  *
@@ -110,7 +127,11 @@ export function evaluateCheckRules(
     const conditionVal = evaluateCondition(rawRule["condition"]);
     const explicitMessage =
       typeof rawRule["message"] === "string" ? rawRule["message"] : undefined;
-    const normalized = normalizeCheckRuleResult(conditionVal, explicitMessage);
+    const normalized = normalizeCheckCondition(
+      rawRule["condition"],
+      conditionVal,
+      explicitMessage,
+    );
     if (!normalized.valid) {
       failedResults.push(normalized);
       if (normalized.severity === "error") {

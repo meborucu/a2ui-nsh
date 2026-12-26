@@ -32,7 +32,7 @@ import {
   FunctionRegistry,
   coerceDynamicBoolean,
   evaluateDynamicValue,
-  normalizeCheckRuleResult,
+  normalizeCheckCondition,
   type FunctionCaller,
   type FunctionExecutionContext,
   type FunctionImplementation,
@@ -2489,6 +2489,7 @@ export class ReactiveEvaluation {
  */
 export class ReactiveCheckEvaluation {
   private readonly inner: ReactiveEvaluation;
+  private readonly condition: unknown;
   private readonly ruleMessage?: string;
 
   constructor(
@@ -2503,6 +2504,7 @@ export class ReactiveCheckEvaluation {
       ) => void;
     } = {},
   ) {
+    this.condition = condition;
     this.ruleMessage = ruleMessage;
     this.inner = new ReactiveEvaluation(rpc, surfaceId, condition, {
       scope: options.scope,
@@ -2536,7 +2538,11 @@ export class ReactiveCheckEvaluation {
         severity: "error",
       };
     }
-    return normalizeCheckRuleResult(this.inner.value, this.ruleMessage);
+    return normalizeCheckCondition(
+      this.condition,
+      this.inner.value,
+      this.ruleMessage,
+    );
   }
 
   dispose(): void {
