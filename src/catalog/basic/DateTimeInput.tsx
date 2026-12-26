@@ -149,19 +149,24 @@ export function BasicDateTimeInput(props: A2uiComponentProps): JSX.Element {
   );
 
   return (
+    // Outer View carries `hidden` and the live region, which cover the fields and
+    // their feedback, and `weight`. `invalid`, and `description` when there is one
+    // field, stay here too: `DatePicker` and `TimeField` put them on their own
+    // outer box, not on the field (`measured/host_a11y.test.tsx`).
     <View
       testID={`${props.testId}:container`}
       class="gap-1.5"
       style={weightStyle(weightProp())}
       role={a11y().live === "assertive" ? "alert" : undefined}
-      accessibilityDescription={a11yProps().accessibilityDescription}
+      accessibilityDescription={
+        flags().mode === "datetime"
+          ? undefined
+          : a11yProps().accessibilityDescription
+      }
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
       accessibilityState={
         checkState().isInvalid ? { invalid: true } : undefined
-      }
-      accessibilityDescribedBy={
-        checkState().results.length > 0 ? feedbackRef() : null
       }
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
     >
@@ -184,6 +189,11 @@ export function BasicDateTimeInput(props: A2uiComponentProps): JSX.Element {
         accessibilityLabel={
           flags().mode === "datetime" ? effectiveLabel() : undefined
         }
+        accessibilityDescription={
+          flags().mode === "datetime"
+            ? a11yProps().accessibilityDescription
+            : undefined
+        }
         class="flex-row flex-wrap items-center gap-2"
       >
         <If when={flags().enableDate}>
@@ -196,6 +206,9 @@ export function BasicDateTimeInput(props: A2uiComponentProps): JSX.Element {
             clearButtonClass="ml-1 min-h-[36px] justify-center rounded px-2 hover:bg-muted"
             clearButtonAccessibilityLabel="Clear date"
             accessibilityLabel={effectiveLabel() ?? "Date"}
+            accessibilityDescribedBy={
+              checkState().results.length > 0 ? feedbackRef() : null
+            }
             popupClass="rounded-(--radius) border border-border bg-card p-3"
             headerClass="flex-row items-center justify-between pb-2"
             bodyClass="gap-1"
@@ -236,6 +249,9 @@ export function BasicDateTimeInput(props: A2uiComponentProps): JSX.Element {
               flags().mode === "datetime"
                 ? `${effectiveLabel() ?? "Time"} time`
                 : (effectiveLabel() ?? "Time")
+            }
+            accessibilityDescribedBy={
+              checkState().results.length > 0 ? feedbackRef() : null
             }
             class={`min-h-[44px] flex-row items-center gap-1 rounded-(--radius) border ${triggerBorderClass()} bg-background px-3 py-2 focus-within:border-primary`}
             segmentClass="rounded px-1 py-0.5 text-sm text-foreground focus:bg-primary focus:text-primary-foreground"
