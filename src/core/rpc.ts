@@ -766,6 +766,46 @@ export class RpcManager {
     return cache;
   }
 
+  /**
+   * Whether evaluating `expression` reaches a function with no implementation
+   * on this renderer, which A2UI 1.0 fallback routing sends to the agent.
+   * `${...}` template calls are left out: they never route.
+   */
+  reachesAgentFunction(
+    expression: unknown,
+    surfaceDefaultCatalogId: string | undefined,
+  ): boolean {
+    if (typeof expression !== "object" || expression === null) {
+      return false;
+    }
+    if (isV1DataBinding(expression)) {
+      return false;
+    }
+    if (isV1FunctionCall(expression)) {
+      const fnName = expression["@call"];
+      const catalogId = expression.catalogId ?? surfaceDefaultCatalogId;
+      const catalog =
+        catalogId !== undefined ? this.catalogRegistry.get(catalogId) : undefined;
+      if (
+        !fnName.startsWith("@") &&
+        catalog &&
+        isV10ProtocolVersion(catalog.protocolVersion) &&
+        !lookupLocalImplementation(
+          catalog.catalogId,
+          fnName,
+          this.functionRegistry,
+          catalogId,
+        )
+      ) {
+        return true;
+      }
+      return this.reachesAgentFunction(expression.args, surfaceDefaultCatalogId);
+    }
+    return Object.values(expression).some((item) =>
+      this.reachesAgentFunction(item, surfaceDefaultCatalogId),
+    );
+  }
+
   /** Registers an active reactive binding so surface deletion can dispose it. */
   registerReactiveBinding(surfaceId: string, binding: ReactiveEvaluation): void {
     let set = this.activeBindings.get(surfaceId);

@@ -56,7 +56,7 @@ import type {
   MessageProcessor,
   SurfaceModel,
 } from "./processor";
-import { RpcManager } from "./rpc";
+import { RpcManager, type ReactiveEvaluation } from "./rpc";
 
 /** Component type name used for `pending` placeholder nodes. */
 export const PLACEHOLDER_TYPE = "Placeholder" as const;
@@ -1047,6 +1047,15 @@ interface ActionCacheEntry {
   readonly fn: NodeAction;
 }
 
+/** One expression of a node that needs an answer from the agent. */
+interface AgentEvaluation {
+  readonly expression: unknown;
+  readonly collectionIndices: readonly number[] | undefined;
+  readonly evaluation: ReactiveEvaluation;
+  /** The value shown while a call for changed arguments is on its way. */
+  settledValue: unknown;
+}
+
 interface NodeRecord {
   readonly node: MutableComponentNode;
   readonly edgeKey: string;
@@ -1056,6 +1065,10 @@ interface NodeRecord {
   componentModel?: ComponentModel;
   schemaInfo?: ComponentSchemaInfo;
   childEdges: Map<string, MutableComponentNode>;
+  /** Live agent evaluations by the place of their expression in the component. */
+  agentEvaluations: Map<string, AgentEvaluation>;
+  /** Those of the previous materialization the running one has not met yet. */
+  staleEvaluations: Map<string, AgentEvaluation>;
   readonly watchedPaths: Map<CanonicalPointer, DataSubscription>;
   readonly actionCache: Map<string, ActionCacheEntry>;
 }
@@ -1509,6 +1522,8 @@ export class NodeResolver {
       componentModel: partial.componentModel,
       schemaInfo: partial.schemaInfo,
       childEdges: new Map(),
+      agentEvaluations: new Map(),
+      staleEvaluations: new Map(),
       watchedPaths: new Map(),
       actionCache: new Map(),
     };
@@ -1746,6 +1761,76 @@ export class NodeResolver {
     return fn;
   }
 
+  /**
+   * Evaluates an expression that reaches an agent function, or returns
+   * `undefined` when it is local. The evaluation lives as long as the node
+   * keeps the expression, so rendering again sends no call: only changed
+   * arguments do. Dropping it drops the answer still on its way.
+   */
+  private evaluateOnAgent(
+    record: NodeRecord,
+    site: string,
+    expression: unknown,
+    evalCtx: FunctionExecutionContext,
+  ): AgentEvaluation | undefined {
+    const processor = this.processor;
+    if (
+      !processor ||
+      processor.getSurface(this.surface.id) !== this.surface ||
+      !processor.rpc.reachesAgentFunction(
+        expression,
+        this.surface.defaultCatalogId,
+      )
+    ) {
+      return undefined;
+    }
+
+    let entry = record.staleEvaluations.get(site);
+    if (
+      entry &&
+      deepEqual(entry.expression, expression) &&
+      deepEqual(entry.collectionIndices, evalCtx.collectionIndices)
+    ) {
+      record.staleEvaluations.delete(site);
+    } else {
+      let created = false;
+      const evaluation = processor.evaluateBinding(this.surface.id, expression, {
+        scope: record.node.dataPath,
+        collectionIndices: evalCtx.collectionIndices,
+        locale: this.locale,
+        onChange: () => {
+          if (created) {
+            this.refreshSoon(record);
+          }
+        },
+      });
+      created = true;
+      entry = {
+        expression,
+        collectionIndices: evalCtx.collectionIndices,
+        evaluation,
+        settledValue: undefined,
+      };
+    }
+    if (entry.evaluation.status !== "pending") {
+      entry.settledValue = entry.evaluation.value;
+    }
+    record.agentEvaluations.set(site, entry);
+    return entry;
+  }
+
+  /**
+   * Re-materializes `record` after the running data commit, or in a microtask
+   * when an answer of the agent, not a commit, changed it.
+   */
+  private refreshSoon(record: NodeRecord): void {
+    if (record.node.disposed || this._disposed) {
+      return;
+    }
+    this.dirtyRecords.add(record);
+    void Promise.resolve().then(() => this.flushDirtyRecords());
+  }
+
   private resolvePropValue(
     record: NodeRecord,
     propPathKey: string,
@@ -1772,6 +1857,19 @@ export class NodeResolver {
             },
             authoredPath,
             resolvedPath,
+          );
+        }
+        const onAgent = this.evaluateOnAgent(
+          record,
+          propPathKey,
+          rawValue,
+          evalCtx,
+        );
+        if (onAgent) {
+          return new ResolvedBinding(
+            behavior.coerceBoolean
+              ? coerceDynamicBoolean(onAgent.settledValue)
+              : onAgent.settledValue,
           );
         }
         if (isV1FunctionCall(rawValue)) {
@@ -1887,6 +1985,8 @@ export class NodeResolver {
     const newEdges = new Map<string, MutableComponentNode>();
     const occurrences = new Map<string, number>();
     const activeActionKeys = new Set<string>();
+    record.staleEvaluations = record.agentEvaluations;
+    record.agentEvaluations = new Map();
 
     const resolveChild = (
       slot: string,
@@ -2078,7 +2178,20 @@ export class NodeResolver {
           collectDynamicPaths(rule["condition"], record.node.dataPath, deps);
         }
       }
+      let ruleIndex = 0;
       const checkState = evaluateCheckRules(model.checks, (condition) => {
+        const site = `@checks[${ruleIndex}]`;
+        ruleIndex += 1;
+        const onAgent = this.evaluateOnAgent(record, site, condition, evalCtx);
+        if (onAgent) {
+          const { status, value, lastErrorMessage } = onAgent.evaluation;
+          // A rule still waiting for its answer does not fail.
+          return status === "pending"
+            ? true
+            : status === "failed"
+              ? { valid: false, message: lastErrorMessage }
+              : value;
+        }
         try {
           return evaluateDynamicValue(condition, evalCtx);
         } catch {
@@ -2095,6 +2208,15 @@ export class NodeResolver {
       collectDynamicPaths(model.accessibility, record.node.dataPath, deps);
       const resolvedA11y: Record<string, unknown> = {};
       for (const [aKey, aVal] of Object.entries(model.accessibility)) {
+        const site = `@accessibility.${aKey}`;
+        const onAgent = this.evaluateOnAgent(record, site, aVal, evalCtx);
+        if (onAgent) {
+          resolvedA11y[aKey] =
+            aKey === "hidden"
+              ? coerceDynamicBoolean(onAgent.settledValue)
+              : onAgent.settledValue;
+          continue;
+        }
         try {
           const evaluated = evaluateDynamicValue(aVal, evalCtx);
           resolvedA11y[aKey] =
@@ -2140,6 +2262,12 @@ export class NodeResolver {
     // Reconcile per-node deduplicated `DataModel` path subscriptions.
     this.syncSubscriptions(record, deps);
 
+    // Drop agent evaluations whose expression is gone or was replaced.
+    for (const entry of record.staleEvaluations.values()) {
+      entry.evaluation.dispose();
+    }
+    record.staleEvaluations.clear();
+
     // Stabilize references against previous props so unchanged keys do not emit.
     const previous = record.node.props;
     for (const key of Object.keys(nextProps)) {
@@ -2183,6 +2311,12 @@ export class NodeResolver {
         this.disposeNode(child);
       }
       record.childEdges.clear();
+      for (const map of [record.agentEvaluations, record.staleEvaluations]) {
+        for (const entry of map.values()) {
+          entry.evaluation.dispose();
+        }
+        map.clear();
+      }
 
       for (const sub of record.watchedPaths.values()) {
         sub.unsubscribe();
