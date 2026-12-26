@@ -240,6 +240,32 @@ describe("host accessibility", () => {
     expect(alerts.map((node) => node.name)).toEqual([MESSAGE]);
   });
 
+  // The box around the control is the `alert`; the control stays what it is.
+  for (const [name, component, control] of [
+    ["Button", BUTTON, { role: "button" }],
+    ["CheckBox", CHECK_BOX, { role: "checkbox", checked: "true" }],
+    [
+      "CheckBox (unchecked)",
+      { ...CHECK_BOX, value: false },
+      { role: "checkbox", checked: "false" },
+    ],
+  ] as const) {
+    test(`${name}: an assertive live region keeps the control's role`, async () => {
+      const app = await openComponent(component, {
+        accessibility: { live: "assertive" },
+      });
+      expect(nodes(app).filter((node) => node.label === "Name")).toHaveLength(1);
+      expect(named(app, "Name")).toMatchObject({
+        ...control,
+        description: "Extra help",
+      });
+      const alerts = nodes(app).filter((node) => node.role === "alert");
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0]?.description ?? null).toBeNull();
+      expect(alerts[0]?.children.map((node) => node.label)).toEqual(["Name"]);
+    });
+  }
+
   const all: readonly [string, Record<string, unknown>][] = [
     ["Button", BUTTON],
     ["CheckBox", CHECK_BOX],
