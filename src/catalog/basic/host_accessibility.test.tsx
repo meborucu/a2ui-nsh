@@ -149,6 +149,39 @@ describe("host accessibility", () => {
     });
   }
 
+  // An `alert` box is in the tree, so it reads the description while no group is drawn.
+  const describedNodes = (app: App): (string | null)[][] =>
+    nodes(app)
+      .filter((node) => node.description === "Extra help")
+      .map((node) => [node.role ?? null, node.label ?? null]);
+
+  for (const [name, component, role] of [
+    ["radios", RADIOS, "radiogroup"],
+    ["checkboxes", CHECKS, "group"],
+    ["chips", CHIPS, "group"],
+  ] as const) {
+    test(`ChoicePicker (${name}): an assertive one without visible options keeps its description, read once`, async () => {
+      const app = await openComponent(
+        { ...component, filterable: true },
+        { accessibility: { live: "assertive" } },
+      );
+      expect(describedNodes(app)).toEqual([[role, "Name"]]);
+      await app.type("id:s:c:filter", "zzz");
+      expect(app.shows("id:s:c:empty")).toBe(true);
+      expect(describedNodes(app)).toEqual([["alert", null]]);
+      await app.clear("id:s:c:filter");
+      expect(describedNodes(app)).toEqual([[role, "Name"]]);
+    });
+  }
+
+  test("ChoicePicker: an assertive one with no options keeps its description", async () => {
+    const app = await openComponent(
+      { ...RADIOS, options: [] },
+      { accessibility: { live: "assertive" } },
+    );
+    expect(describedNodes(app)).toEqual([["alert", null]]);
+  });
+
   test("Tabs: the description is on the tab list", async () => {
     const app = await openComponent(
       { component: "Tabs", tabs: [{ title: "One", child: "child" }] },
