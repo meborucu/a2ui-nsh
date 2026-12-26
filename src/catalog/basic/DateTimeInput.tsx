@@ -131,7 +131,7 @@ export function BasicDateTimeInput(props: A2uiComponentProps): JSX.Element {
       { kind: "date", value: nextDate },
       { rawMin: rawMin(), rawMax: rawMax() },
     );
-    writeBinding(valueProp(), formatted);
+    writeBinding(valueProp(), formatted, props.store.surface);
   };
 
   const handleTimeChange = (nextTime: string): void => {
@@ -141,7 +141,7 @@ export function BasicDateTimeInput(props: A2uiComponentProps): JSX.Element {
       { kind: "time", value: nextTime },
       { rawMin: rawMin(), rawMax: rawMax() },
     );
-    writeBinding(valueProp(), formatted);
+    writeBinding(valueProp(), formatted, props.store.surface);
   };
 
   const triggerBorderClass = computed(() =>

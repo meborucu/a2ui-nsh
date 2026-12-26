@@ -151,7 +151,7 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
           </If>
         }
         onChange={(event) => {
-          writeBinding(valueProp(), event.checked);
+          writeBinding(valueProp(), event.checked, props.store.surface);
         }}
       >
         <Text

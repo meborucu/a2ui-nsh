@@ -9,6 +9,8 @@ import type {
   NormalizedValidationResult,
   ValidationSeverity,
 } from "../../core/functions";
+import { A2uiDataError } from "../../core/pointer";
+import type { SurfaceModel } from "../../core/processor";
 import { isWritable, ResolvedBinding } from "../../core/resolver";
 
 /** Aggregated Checkable validation state extracted from a `ComponentNode`. */
@@ -94,21 +96,45 @@ export function extractCheckableState(
   };
 }
 
+/** Bindings whose refused write was reported, so typing on does not repeat it. */
+const reportedBindings = new WeakSet<object>();
+
 /**
  * Writes `nextValue` through a T8 `WritableBinding` inside an `nsh` reactive
  * `batch()` so dependent bindings and `@checks` flush atomically.
  *
- * Returns `true` when the binding was writable and updated, `false` for
- * read-only literals or `@call` bindings.
+ * With `surface`, a write the data model refuses (such as one through a
+ * primitive) is reported once per binding as a `DATA_ERROR` on that surface and
+ * the control stays mounted; without it the `A2uiDataError` is thrown.
+ *
+ * Returns `true` when the binding was writable and updated, `false` for a
+ * refused write, read-only literals or `@call` bindings.
  */
-export function writeBinding<T>(binding: unknown, nextValue: T): boolean {
-  if (binding instanceof ResolvedBinding && isWritable(binding)) {
-    batch(() => {
-      binding.set(nextValue);
-    });
-    return true;
+export function writeBinding<T>(
+  binding: unknown,
+  nextValue: T,
+  surface?: SurfaceModel,
+): boolean {
+  if (!(binding instanceof ResolvedBinding && isWritable(binding))) {
+    return false;
   }
-  return false;
+  let written = true;
+  batch(() => {
+    // Caught in here: a throw that leaves `batch()` unmounts the control.
+    try {
+      binding.set(nextValue);
+    } catch (err) {
+      if (surface === undefined || !(err instanceof A2uiDataError)) {
+        throw err;
+      }
+      written = false;
+      if (!reportedBindings.has(binding)) {
+        reportedBindings.add(binding);
+        surface.emitError("DATA_ERROR", err.message);
+      }
+    }
+  });
+  return written;
 }
 
 function severityTextClass(severity: ValidationSeverity): string {

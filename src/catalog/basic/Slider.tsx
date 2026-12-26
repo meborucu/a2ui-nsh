@@ -315,7 +315,7 @@ export function BasicSlider(props: A2uiComponentProps): JSX.Element {
           const next = clampAndSnapSliderValue(raw, b.min, b.max, stepsRaw());
           // onChangeEnd repeats the last onChange value where both fire.
           if (next !== unwrapNumber(valueProp())) {
-            writeBinding(valueProp(), next);
+            writeBinding(valueProp(), next, props.store.surface);
           }
         })}
       />

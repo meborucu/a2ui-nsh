@@ -157,7 +157,7 @@ export function BasicTextField(props: A2uiComponentProps): JSX.Element {
           checkState().results.length > 0 ? feedbackRef() : null
         }
         onChange={(event) => {
-          writeBinding(valueProp(), event.value);
+          writeBinding(valueProp(), event.value, props.store.surface);
         }}
       />
       <ValidationFeedback

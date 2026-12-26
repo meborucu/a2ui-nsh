@@ -187,9 +187,9 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
       const next = exists
         ? current.filter((v) => v !== optionValue)
         : [...current, optionValue];
-      writeBinding(valueProp(), next);
+      writeBinding(valueProp(), next, props.store.surface);
     } else {
-      writeBinding(valueProp(), [optionValue]);
+      writeBinding(valueProp(), [optionValue], props.store.surface);
     }
   };
 
