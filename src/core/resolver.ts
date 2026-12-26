@@ -19,6 +19,7 @@ import {
   type ClockSeam,
 } from "./actions";
 import {
+  A2uiCatalogError,
   CatalogRegistry,
   type Catalog,
   type ComponentMetadata,
@@ -1058,6 +1059,14 @@ interface NodeRecord {
   childEdges: Map<string, MutableComponentNode>;
   readonly watchedPaths: Map<CanonicalPointer, DataSubscription>;
   readonly actionCache: Map<string, ActionCacheEntry>;
+  /** Local evaluation failures of the last materialization, by failure key. */
+  failures: Map<string, LocalFailure>;
+}
+
+/** A dynamic value that could not be evaluated on this renderer. */
+interface LocalFailure {
+  readonly code: string;
+  readonly message: string;
 }
 
 const ROOT_COMPONENT_ID = "root";
@@ -1093,6 +1102,8 @@ export class NodeResolver {
     string,
     Map<string, Set<string>>
   >();
+  /** Failure key -> number of live nodes failing that way, so list rows share one report. */
+  private readonly failingNodes = new Map<string, number>();
   private readonly dirtyRecords = new Set<NodeRecord>();
   private readonly rootListeners: Array<
     (root: ComponentNode | undefined) => void
@@ -1183,6 +1194,7 @@ export class NodeResolver {
     }
     this.pendingParents.clear();
     this.dispatchedErrors.clear();
+    this.failingNodes.clear();
     this.rootRecord = undefined;
     this.setRootNode(undefined);
     this.rootListeners.length = 0;
@@ -1228,6 +1240,55 @@ export class NodeResolver {
     const byPath = this.dispatchedErrors.get(componentId);
     if (byPath?.delete(dataPath) && byPath.size === 0) {
       this.dispatchedErrors.delete(componentId);
+    }
+  }
+
+  /** Notes that `expression` failed at `site`; `settleFailures` reports it. */
+  private noteFailure(
+    record: NodeRecord,
+    site: string,
+    expression: unknown,
+    err: unknown,
+  ): void {
+    const message = err instanceof Error ? err.message : String(err);
+    const code =
+      err instanceof A2uiCatalogError ? "CATALOG_ERROR" : "EXPRESSION_ERROR";
+    record.failures.set(
+      JSON.stringify([record.node.componentId, site, expression, code, message]),
+      { code, message },
+    );
+  }
+
+  /**
+   * Reports the failures no live node had before, and forgets those that are
+   * gone, so a failure is reported once while it lasts and again if it returns.
+   */
+  private settleFailures(
+    before: ReadonlyMap<string, LocalFailure>,
+    after: ReadonlyMap<string, LocalFailure>,
+  ): void {
+    const fresh: LocalFailure[] = [];
+    for (const [key, failure] of after) {
+      if (!before.has(key)) {
+        const count = this.failingNodes.get(key) ?? 0;
+        this.failingNodes.set(key, count + 1);
+        if (count === 0) {
+          fresh.push(failure);
+        }
+      }
+    }
+    for (const key of before.keys()) {
+      if (!after.has(key)) {
+        const count = this.failingNodes.get(key) ?? 0;
+        if (count > 1) {
+          this.failingNodes.set(key, count - 1);
+        } else {
+          this.failingNodes.delete(key);
+        }
+      }
+    }
+    for (let i = 0; i < fresh.length; i += 1) {
+      this.surface.emitError(fresh[i]!.code, fresh[i]!.message);
     }
   }
 
@@ -1511,6 +1572,7 @@ export class NodeResolver {
       childEdges: new Map(),
       watchedPaths: new Map(),
       actionCache: new Map(),
+      failures: new Map(),
     };
     this.records.set(node, record);
     this.nodesByEdge.set(partial.edgeKey, node);
@@ -1779,8 +1841,9 @@ export class NodeResolver {
           let val: unknown;
           try {
             val = evaluateDynamicValue(rawValue, evalCtx);
-          } catch {
+          } catch (err) {
             val = undefined;
+            this.noteFailure(record, propPathKey, rawValue, err);
           }
           if (behavior.coerceBoolean) {
             val = coerceDynamicBoolean(val);
@@ -1882,6 +1945,8 @@ export class NodeResolver {
       return;
     }
 
+    const previousFailures = record.failures;
+    record.failures = new Map();
     const evalCtx = this.buildEvalContext(record, model);
     const deps = new Set<CanonicalPointer>();
     const newEdges = new Map<string, MutableComponentNode>();
@@ -2081,7 +2146,8 @@ export class NodeResolver {
       const checkState = evaluateCheckRules(model.checks, (condition) => {
         try {
           return evaluateDynamicValue(condition, evalCtx);
-        } catch {
+        } catch (err) {
+          this.noteFailure(record, "@checks", condition, err);
           return false;
         }
       });
@@ -2099,8 +2165,9 @@ export class NodeResolver {
           const evaluated = evaluateDynamicValue(aVal, evalCtx);
           resolvedA11y[aKey] =
             aKey === "hidden" ? coerceDynamicBoolean(evaluated) : evaluated;
-        } catch {
+        } catch (err) {
           resolvedA11y[aKey] = undefined;
+          this.noteFailure(record, `@accessibility.${aKey}`, aVal, err);
         }
       }
       record.node.setAccessibility(resolvedA11y, isInitial);
@@ -2146,6 +2213,9 @@ export class NodeResolver {
       nextProps[key] = stabilize(previous[key], nextProps[key]);
     }
     record.node.setProps(nextProps, isInitial);
+
+    // Last, so a host that answers an error at once finds this node settled.
+    this.settleFailures(previousFailures, record.failures);
   }
 
   private syncSubscriptions(
@@ -2189,6 +2259,8 @@ export class NodeResolver {
       }
       record.watchedPaths.clear();
       record.actionCache.clear();
+      this.settleFailures(record.failures, new Map());
+      record.failures = new Map();
 
       if (this.nodesByEdge.get(record.edgeKey) === node) {
         this.nodesByEdge.delete(record.edgeKey);
