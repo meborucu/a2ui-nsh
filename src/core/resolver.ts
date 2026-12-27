@@ -2081,8 +2081,12 @@ export class NodeResolver {
       const checkState = evaluateCheckRules(model.checks, (condition) => {
         try {
           return evaluateDynamicValue(condition, evalCtx);
-        } catch {
-          return false;
+        } catch (err) {
+          // Shown only when the rule has no `message` of its own.
+          return {
+            valid: false,
+            message: err instanceof Error ? err.message : String(err),
+          };
         }
       });
       nextProps["isValid"] = checkState.isValid;

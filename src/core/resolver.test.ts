@@ -358,6 +358,46 @@ describe("NodeResolver (Core C5)", () => {
     resolver.dispose();
   });
 
+  test("a check that throws shows the error's message unless the rule has its own", () => {
+    const catalog = makeBasicCatalog();
+    const processor = new MessageProcessor({
+      catalogs: [catalog],
+      strictMode: false,
+    });
+    const surface = processor.createSurfaceModel({
+      id: "s1",
+      defaultCatalogId: BASIC_CATALOG_V1_ID,
+      data: { code: "aa" },
+    });
+    // The regex safety check refuses a nested quantifier by throwing.
+    const condition = {
+      "@call": "regex",
+      args: { value: { "@path": "/code" }, pattern: "(a+)+$" },
+    };
+    surface.upsertComponents([
+      makeComp(
+        catalog,
+        "root",
+        "TextField",
+        { label: "Code", value: { "@path": "/code" } },
+        { checks: [{ condition }, { condition, message: "Enter a code" }] },
+      ),
+    ]);
+
+    const resolver = new NodeResolver({ surface, processor });
+    const root = resolver.rootNode!;
+    expect(root.props["isValid"]).toBe(false);
+    const [own, ruled] = root.props["validationErrors"] as string[];
+    expect(own).toContain("unsafe regex pattern");
+    expect(ruled).toBe("Enter a code");
+    expect(root.props["validationResults"]).toEqual([
+      { valid: false, message: own, severity: "error" },
+      { valid: false, message: "Enter a code", severity: "error" },
+    ]);
+
+    resolver.dispose();
+  });
+
   test("evaluates reactive @checks and @accessibility bindings cleanly", () => {
     const catalog = makeBasicCatalog();
     const processor = new MessageProcessor({
