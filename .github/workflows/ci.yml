@@ -13,7 +13,7 @@ concurrency:
 
 env:
   # Keep in sync with docs/upstream.toml.
-  NSH_VERSION: v0.11.0
+  NSH_VERSION: v0.11.1
 
 jobs:
   changes:
@@ -76,7 +76,7 @@ jobs:
       - name: Verify nsh version
         run: |
           nsh --version
-          nsh --version | grep -F "0.11.0"
+          nsh --version | grep -F "0.11.1"
 
       - name: Check
         run: just check
