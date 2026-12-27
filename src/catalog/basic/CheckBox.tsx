@@ -35,6 +35,7 @@ import {
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
 import { BASIC_ICON_PATHS } from "./icon_paths";
+import { ModalTriggerContext } from "./Modal";
 import {
   ValidationFeedback,
   extractCheckableState,
@@ -61,6 +62,7 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
   const validationResultsProp = props.bridge.prop("validationResults");
 
   const feedbackRef = signal<ViewRef | null>(null);
+  const modalTrigger = ModalTriggerContext();
 
   const labelText = computed(() => unwrapString(labelProp()));
   const isChecked = computed(() => unwrapBoolean(valueProp()) === true);
@@ -153,6 +155,7 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
         }
         onChange={(event) => {
           writeBinding(valueProp(), event.checked);
+          modalTrigger?.openModal();
         }}
       >
         <Text

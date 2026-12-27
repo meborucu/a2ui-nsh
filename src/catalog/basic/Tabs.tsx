@@ -23,6 +23,7 @@ import {
   weightStyle,
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
+import { ModalTriggerContext } from "./Modal";
 
 /** Normalized entry extracted from a resolved A2UI `Tabs.tabs` array. */
 export interface ResolvedTabItem {
@@ -55,6 +56,7 @@ export function BasicTabs(props: A2uiComponentProps): JSX.Element {
 
   const tabs = computed(() => extractTabItems(tabsProp()));
   const selectedIndex = signal(0);
+  const modalTrigger = ModalTriggerContext();
 
   const activeIndex = computed(() => {
     const list = tabs();
@@ -128,7 +130,10 @@ export function BasicTabs(props: A2uiComponentProps): JSX.Element {
               <Tab
                 testID={`${props.testId}:tab:${index()}`}
                 selected={activeIndex() === index()}
-                onPress={() => selectedIndex.set(index())}
+                onPress={() => {
+                  selectedIndex.set(index());
+                  modalTrigger?.openModal();
+                }}
                 class="group min-h-[44px] justify-center rounded-(--radius) px-3 py-2 focus-visible:outline-2"
               >
                 <Text class="text-sm font-medium text-muted-foreground group-selected:text-foreground">

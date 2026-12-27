@@ -44,6 +44,7 @@ import {
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
 import { BASIC_ICON_PATHS } from "./icon_paths";
+import { ModalTriggerContext } from "./Modal";
 import {
   ValidationFeedback,
   extractCheckableState,
@@ -126,6 +127,7 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
 
   const filterQuery = signal("");
   const feedbackRef = signal<ViewRef | null>(null);
+  const modalTrigger = ModalTriggerContext();
 
   const labelText = computed(() => unwrapString(labelProp()));
   const isMulti = computed(() => variantProp() === "multipleSelection");
@@ -191,6 +193,7 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
     } else {
       writeBinding(valueProp(), [optionValue]);
     }
+    modalTrigger?.openModal();
   };
 
   return (

@@ -10,9 +10,10 @@
  * `<Button>` inside a `<View onPress>` leaves the outer handler at 0 calls;
  * `measured/press_innermost.test.tsx`), so `Modal` provides
  * `ModalTriggerContext` so pressable triggers
- * (such as Basic `Button` in T11 or custom catalog triggers) can open the enclosing
- * modal alongside their own `action`, while non-pressable triggers (`Text`, `Card`,
- * `Row`) activate via the trigger wrapper's `onPress` and keyboard focus stop.
+ * (Basic `Button`, `CheckBox`, `ChoicePicker` and `Tabs`, or custom catalog
+ * triggers) can open the enclosing modal after their own work, while non-pressable
+ * triggers (`Text`, `Card`, `Row`) activate via the trigger wrapper's `onPress`
+ * and keyboard focus stop.
  */
 
 import {
