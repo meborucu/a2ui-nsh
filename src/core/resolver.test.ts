@@ -416,4 +416,41 @@ describe("NodeResolver (Core C5)", () => {
 
     resolver.dispose();
   });
+
+  test("resolves a property whose schema narrows a dynamic value with allOf", () => {
+    const catalog = makeBasicCatalog();
+    const processor = new MessageProcessor({
+      catalogs: [catalog],
+      strictMode: false,
+    });
+    const surface = processor.createSurfaceModel({
+      id: "s1",
+      defaultCatalogId: BASIC_CATALOG_V1_ID,
+      data: { from: "2026-10-10", day: "20" },
+    });
+    surface.upsertComponents([
+      makeComp(catalog, "root", "DateTimeInput", {
+        value: "2026-10-15",
+        min: { "@path": "/from" },
+        max: {
+          "@call": "formatString",
+          args: { value: "2026-10-${/day}" },
+        },
+      }),
+    ]);
+
+    const resolver = new NodeResolver({ surface, processor });
+    const root = resolver.rootNode!;
+    const bound = (name: string) =>
+      (root.props[name] as ResolvedBinding<unknown>).value;
+    expect(bound("min")).toBe("2026-10-10");
+    expect(bound("max")).toBe("2026-10-20");
+
+    surface.dataModel.set("/from", "2026-10-12");
+    surface.dataModel.set("/day", "22");
+    expect(bound("min")).toBe("2026-10-12");
+    expect(bound("max")).toBe("2026-10-22");
+
+    resolver.dispose();
+  });
 });

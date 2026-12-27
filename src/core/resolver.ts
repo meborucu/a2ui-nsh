@@ -709,6 +709,7 @@ function classifyBehavior(
   if (Array.isArray(rawSchema["allOf"])) {
     const mergedShape: Record<string, BehaviorNode> = {};
     let catchall: BehaviorNode | undefined;
+    let narrowed: BehaviorNode | undefined;
     for (let i = 0; i < rawSchema["allOf"].length; i += 1) {
       const sub = classifyBehavior(rawSchema["allOf"][i], rootSchema, seen);
       if (sub.type === "OBJECT") {
@@ -718,6 +719,8 @@ function classifyBehavior(
         if (sub.catchall) {
           catchall = sub.catchall;
         }
+      } else if (sub.type !== "STATIC") {
+        narrowed ??= sub;
       }
     }
     if (isJsonObject(rawSchema["properties"])) {
@@ -731,6 +734,11 @@ function classifyBehavior(
         rootSchema,
         seen,
       );
+    }
+    // A value type narrowed by constraints (`DateTimeInput.min` is a
+    // `DynamicString` plus date formats) resolves as that value type.
+    if (narrowed && !catchall && Object.keys(mergedShape).length === 0) {
+      return narrowed;
     }
     return { type: "OBJECT", shape: mergedShape, catchall };
   }

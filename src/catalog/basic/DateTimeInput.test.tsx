@@ -494,3 +494,75 @@ describe("Basic Catalog DateTimeInput: A2UI ISO 8601 forms", () => {
     expect(texts).toEqual(["Select date", "00", "00"]);
   });
 });
+
+describe("Basic Catalog DateTimeInput: min and max from the data model", () => {
+  function limitedField(
+    props: Record<string, unknown>,
+    dataModel: Record<string, unknown>,
+  ) {
+    return open(HARNESS, {
+      platform: "macos",
+      clock: { time: new Date("2026-10-28T12:00:00Z") },
+      host: {
+        params: {
+          messages: [
+            {
+              version: "1.0",
+              createSurface: {
+                surfaceId: "s_limit",
+                catalogId: BASIC_CATALOG_V1_ID,
+                dataModel,
+                components: [
+                  { id: "root", component: "Column", children: ["field", "preview"] },
+                  {
+                    id: "field",
+                    component: "DateTimeInput",
+                    value: { "@path": "/value" },
+                    ...props,
+                  },
+                  {
+                    id: "preview",
+                    component: "Text",
+                    text: { "@call": "formatString", args: { value: "Value: ${/value}" } },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  test("days outside a bound min and a computed max cannot be picked, also after an update", async () => {
+    const app = await limitedField(
+      {
+        enableDate: true,
+        min: { "@path": "/from" },
+        max: { "@call": "formatString", args: { value: "2026-10-${/lastDay}" } },
+      },
+      { value: "2026-10-15", from: "2026-10-10", lastDay: "20" },
+    );
+    await app.press("id:s_limit:field:date-trigger");
+    await app.waitFor("label:2026-10-18");
+    expect(app.enabled("label:2026-10-05")).toBe(false);
+    expect(app.enabled("label:2026-10-18")).toBe(true);
+    expect(app.enabled("label:2026-10-25")).toBe(false);
+
+    await app.host.send("a2ui.message", {
+      version: "1.0",
+      updateDataModel: { surfaceId: "s_limit", path: "/from", value: "2026-10-01" },
+    });
+    expect(app.enabled("label:2026-10-05")).toBe(true);
+  });
+
+  test("a time stops at a bound min", async () => {
+    const app = await limitedField(
+      { enableTime: true, min: { "@path": "/opens" } },
+      { value: "09:30", opens: "09:00" },
+    );
+    await app.press("id:s_limit:field:time:hour");
+    await app.keyboard.press("down");
+    expect(app.shows("text:Value: 09:00")).toBe(true);
+  });
+});
