@@ -604,6 +604,64 @@ describe("Real-target 18-component Basic Catalog v1 suite", () => {
     // 480-point drag stops at 40%, short of the check). The steps stay the same.
   }, 90_000);
 
+  test("a Modal taller than the window scrolls to its last button (in the terminal with the keyboard)", async () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `l${i}`);
+    const app = await open(APP_ENTRY, {
+      width: 640,
+      height: 384,
+      host: {
+        params: {
+          messages: [
+            {
+              version: "1.0",
+              createSurface: {
+                surfaceId: "tall_modal",
+                catalogId: BASIC_CATALOG_ID,
+                components: [
+                  { id: "root", component: "Modal", trigger: "trig", content: "col" },
+                  { id: "trig", component: "Text", text: "Open Terms" },
+                  { id: "col", component: "Column", children: [...lines, "ok"] },
+                  ...lines.map((id) => ({
+                    id,
+                    component: "Text",
+                    text: `Term ${id}`,
+                  })),
+                  {
+                    id: "ok",
+                    component: "Button",
+                    child: "ok_text",
+                    action: { event: { name: "accept" } },
+                  },
+                  { id: "ok_text", component: "Text", text: "Accept" },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    await app.press("text:Open Terms");
+    await app.waitFor("text:Term l0");
+    const inWindow = (selector: string): boolean => {
+      const box = app.layout(selector);
+      return box !== null && box.y >= 0 && box.y + box.height <= 384;
+    };
+    expect(inWindow("label:Close")).toBe(true);
+    expect(inWindow("text:Accept")).toBe(false);
+
+    if (app.shows("text:idiom=terminal")) {
+      // Close, then the button: the focus brings it into view.
+      await app.keyboard.press("tab");
+      await app.keyboard.press("tab");
+    } else {
+      await app.scroll("id:tall_modal:root:content", 2000);
+    }
+    await app.waitUntil(() => inWindow("text:Accept"));
+    await app.press("text:Accept");
+    await app.waitFor("text:actions=1 last=accept");
+  });
+
   test("renders Video and AudioPlayer with safe degraded fallbacks under default host-only capabilities", async () => {
     const app = await open(APP_ENTRY, {
       platform: "macos",

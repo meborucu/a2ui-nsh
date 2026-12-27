@@ -3,7 +3,8 @@
  *
  * Mounts only its `trigger` initially; activating the trigger opens an `nsh/base`
  * `<Dialog>` containing `content` with a backdrop, Escape dismissal, an accessible
- * Close button, keyboard focus containment, and focus return on close.
+ * Close button, keyboard focus containment, and focus return on close. Content taller
+ * than the window scrolls under the Close button.
  *
  * Measured on `nsh 0.10.0` (2026-12-17): presses reach only the innermost
  * pressable view (headless, a press on a `<View onPress>` or `nsh/base`
@@ -18,6 +19,7 @@
 import {
   Canvas,
   Path2D,
+  Scroll,
   View,
   computed,
   context,
@@ -186,7 +188,7 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
             restoreTriggerFocus();
           }
         }}
-        class="m-auto w-full max-w-md gap-3 rounded-(--radius) border border-border bg-card p-5"
+        class="m-auto max-h-full w-full max-w-md gap-3 rounded-(--radius) border border-border bg-card p-5"
       >
         <ModalTriggerContext.Provider value={undefined}>
           <View class="flex-row justify-end">
@@ -213,14 +215,15 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
               />
             </Button>
           </View>
-          <View testID={`${props.testId}:content`}>
+          {/* Content taller than the window scrolls; Close stays above it. */}
+          <Scroll class="shrink" testID={`${props.testId}:content`}>
             <Each
               of={isOpen() && contentNode() ? [contentNode()!] : []}
               key={(child) => child.id}
             >
               {(child) => props.renderNode(child())}
             </Each>
-          </View>
+          </Scroll>
         </ModalTriggerContext.Provider>
       </Dialog>
     </View>
