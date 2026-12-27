@@ -524,6 +524,42 @@ describe("Real-target 18-component Basic Catalog v1 suite", () => {
     expect(app.shows("text:errors=0")).toBe(true);
   });
 
+  test("weighted children of a Column keep all their content", async () => {
+    const lines = ["l1", "l2", "l3", "l4", "l5", "l6"];
+    const app = await open(APP_ENTRY, {
+      width: 640,
+      height: 384,
+      host: {
+        params: {
+          messages: [
+            {
+              version: "1.0",
+              createSurface: {
+                surfaceId: "weights",
+                catalogId: BASIC_CATALOG_ID,
+                components: [
+                  { id: "root", component: "Column", children: ["long", "short"] },
+                  { id: "long", component: "Column", weight: 1, children: lines },
+                  ...lines.map((id) => ({
+                    id,
+                    component: "Text",
+                    text: `Line ${id}`,
+                  })),
+                  { id: "short", component: "Text", weight: 2, text: "Below" },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+
+    // The next child starts under the last line, not over it.
+    const last = app.layout("text:Line l6")!;
+    const below = app.layout("text:Below")!;
+    expect(below.y).toBeGreaterThanOrEqual(last.y + last.height);
+  });
+
   test("exercises TextField, CheckBox, ChoicePicker (radio+filterable chips), Slider, DateTimeInput, check-gated Button, and Modal", async () => {
     const app = await open(APP_ENTRY, {
       platform: "macos",

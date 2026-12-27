@@ -5,7 +5,14 @@
  * preserving surviving child view identity via `key={(child) => child.id}`.
  */
 
-import { View, computed, effect, type JSX, type ViewStyle } from "nsh";
+import {
+  View,
+  computed,
+  effect,
+  platform,
+  type JSX,
+  type ViewStyle,
+} from "nsh";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
@@ -14,6 +21,7 @@ import {
   type AccessibilityOptions,
 } from "../../renderer/accessibility";
 import {
+  unwrapNumber,
   weightStyle,
   type A2uiComponentProps,
 } from "../../renderer/A2uiSurface";
@@ -33,6 +41,17 @@ export function BasicColumn(props: A2uiComponentProps): JSX.Element {
   const weightProp = props.bridge.prop<number | undefined>("weight");
 
   const children = computed(() => extractChildNodes(childrenProp()));
+  const isTerminal = platform.idiom === "terminal";
+  // Measured on `nsh 0.11.1` (--target tui): two or more growing children of a
+  // column split its whole height by weight, not only the space left over, so the
+  // one with much content is cut (headless and web keep each at its content).
+  // In a box of its own a child grows no further than its content.
+  const boxChildren = computed(
+    () =>
+      isTerminal &&
+      children().filter((child) => (unwrapNumber(child.props["weight"]) ?? 0) > 0)
+        .length > 1,
+  );
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
   const a11yOptions = computed<AccessibilityOptions>(() => ({
     defaultRole: mapAccessibilityRole(a11y().label !== undefined ? "group" : undefined),
@@ -72,7 +91,11 @@ export function BasicColumn(props: A2uiComponentProps): JSX.Element {
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
     >
       <Each of={children()} key={(child) => child.id}>
-        {(child) => props.renderNode(child())}
+        {(child) => (
+          <If when={boxChildren()} else={props.renderNode(child())}>
+            <View>{props.renderNode(child())}</View>
+          </If>
+        )}
       </Each>
     </View>
   );
