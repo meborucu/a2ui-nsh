@@ -914,11 +914,13 @@ async function runNodeResolutionCase(
               `${reason}: ${step.node}.${step.property} is not an action`,
             );
           }
-          await (action as NodeAction)(
-            step.metadata
+          // `invoke` stands for a press. Activation is `false` when left out.
+          await (action as NodeAction)({
+            userActivation: true,
+            ...(step.metadata
               ? { metadata: step.metadata as ComponentMetadata }
-              : undefined,
-          );
+              : {}),
+          });
           break;
         }
         case "process_messages": {

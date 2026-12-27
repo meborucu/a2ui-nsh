@@ -109,12 +109,13 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
   });
 
   return (
-    // Outer View carries `hidden` and the live region, which cover the checkbox
-    // and its feedback, and `weight`; the checkbox itself takes the rest.
+    // Outer View carries `hidden` and the live region with its `alert` role, which
+    // cover the checkbox and its feedback, and `weight`; the checkbox takes the rest.
     <View
       testID={`${props.testId}:container`}
       class="gap-1"
       style={weightStyle(weightProp())}
+      role={a11y().live === "assertive" ? "alert" : undefined}
       accessibilityElementsHidden={a11yProps().accessibilityElementsHidden}
       importantForAccessibility={a11yProps().importantForAccessibility}
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
@@ -122,7 +123,7 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
       <Checkbox
         testID={props.testId}
         checked={isChecked()}
-        role={a11yProps().role}
+        role="checkbox"
         accessibilityLabel={effectiveLabel()}
         accessibilityDescription={a11yProps().accessibilityDescription}
         invalid={checkState().isInvalid}
