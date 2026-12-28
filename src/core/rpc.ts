@@ -1288,7 +1288,7 @@ export class RpcManager {
     // 5. Resolve dynamic arguments (`@path`, `@call`, `@@` unescaping).
     let resolvedArgs: Record<string, unknown>;
     try {
-      const evaluated = await this.evaluateRpcCallArguments(
+      const pending = this.evaluateRpcCallArguments(
         rawArgs,
         dataContext,
         surfaceId,
@@ -1296,6 +1296,9 @@ export class RpcManager {
         userActivation,
         onTemplatePartError,
       );
+      // Waiting only for a real promise keeps this call ahead of the messages
+      // that follow it in the same batch.
+      const evaluated = isThenable(pending) ? await pending : pending;
       resolvedArgs = normalizeUndefinedToNull(evaluated) as Record<
         string,
         unknown
@@ -1431,30 +1434,35 @@ export class RpcManager {
     return undefined;
   }
 
-  private async evaluateRpcCallArguments(
+  private evaluateRpcCallArguments(
     rawArgs: Readonly<Record<string, unknown>>,
     dataContext: DataContext,
     surfaceId: string | undefined,
     surfaceDefaultCatalogId: string | undefined,
     userActivation: boolean,
     onTemplatePartError: (error: Error) => void,
-  ): Promise<Record<string, unknown>> {
-    const out: Record<string, unknown> = {};
-    for (const key of Object.keys(rawArgs)) {
-      const val = await evaluateImperativeValue(rawArgs[key], {
-        rpc: this,
-        surfaceId: surfaceId ?? "",
-        surfaceDefaultCatalogId,
-        dataContext,
-        userActivation,
-        allowAgentRouting: surfaceId !== undefined && this.hasOutboundListener,
-        reportErrors: false,
-        caller: "agent",
-        onTemplatePartError,
-      });
-      defineOwn(out, unescapeAtKey(key), val);
-    }
-    return out;
+  ): Record<string, unknown> | Promise<Record<string, unknown>> {
+    const ctx: ImperativeEvalContext = {
+      rpc: this,
+      surfaceId: surfaceId ?? "",
+      surfaceDefaultCatalogId,
+      dataContext,
+      userActivation,
+      allowAgentRouting: surfaceId !== undefined && this.hasOutboundListener,
+      reportErrors: false,
+      caller: "agent",
+      onTemplatePartError,
+    };
+    return runEvaluation(
+      (function* () {
+        const out: Record<string, unknown> = {};
+        for (const key of Object.keys(rawArgs)) {
+          const val = yield* valueSteps(rawArgs[key], ctx);
+          defineOwn(out, unescapeAtKey(key), val);
+        }
+        return out;
+      })(),
+    );
   }
 }
 
@@ -1550,19 +1558,77 @@ function reportAndWrap(
   throw new ReportedEvalError(err, false);
 }
 
+/** An evaluation that yields each promise it has to wait for. */
+type EvaluationSteps<T> = Generator<PromiseLike<unknown>, T, unknown>;
+
+type ImperativeFunctionCall = {
+  readonly "@call": string;
+  readonly args?: Readonly<Record<string, unknown>>;
+  readonly catalogId?: string;
+};
+
+/** Whether `value` is a promise, or behaves like one. */
+export function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { readonly then?: unknown }).then === "function"
+  );
+}
+
+/** Waits for `value` only when it is a promise. */
+function* settled(value: unknown): EvaluationSteps<unknown> {
+  return isThenable(value) ? yield value : value;
+}
+
+/**
+ * Runs `steps` without a pause up to the first promise. An evaluation that
+ * waits for nothing returns its value at once, so everything it read from the
+ * data model comes from the same moment.
+ */
+function runEvaluation<T>(steps: EvaluationSteps<T>): T | Promise<T> {
+  const first = steps.next();
+  return first.done === true ? first.value : finishEvaluation(steps, first.value);
+}
+
+async function finishEvaluation<T>(
+  steps: EvaluationSteps<T>,
+  firstWait: PromiseLike<unknown>,
+): Promise<T> {
+  let wait = firstWait;
+  for (;;) {
+    let resume: () => IteratorResult<PromiseLike<unknown>, T>;
+    try {
+      const value = await wait;
+      resume = () => steps.next(value);
+    } catch (err) {
+      resume = () => steps.throw(err);
+    }
+    const next = resume();
+    if (next.done === true) {
+      return next.value;
+    }
+    wait = next.value;
+  }
+}
+
 /**
  * Evaluates an A2UI v1.0 `FunctionCall` imperatively (sequential argument
  * resolution, never reading/writing the reactive surface cache or sharing
- * in-flight requests, halting immediately on the first failure).
+ * in-flight requests, halting immediately on the first failure). Bindings are
+ * read during the call itself, up to the first asynchronous function.
  */
 export async function evaluateImperativeFunctionCall(
-  call: {
-    readonly "@call": string;
-    readonly args?: Readonly<Record<string, unknown>>;
-    readonly catalogId?: string;
-  },
+  call: ImperativeFunctionCall,
   ctx: ImperativeEvalContext,
 ): Promise<unknown> {
+  return runEvaluation(functionCallSteps(call, ctx));
+}
+
+function* functionCallSteps(
+  call: ImperativeFunctionCall,
+  ctx: ImperativeEvalContext,
+): EvaluationSteps<unknown> {
   const fnName = call["@call"];
   const depth = (ctx.callDepth ?? 0) + 1;
   if (depth > ctx.rpc.limits.maxCallDepth) {
@@ -1585,13 +1651,13 @@ export async function evaluateImperativeFunctionCall(
         `Unknown system function '${fnName}'`,
       );
     }
-    const resolvedArgs = await evaluateImperativeArgsSequential(
+    const resolvedArgs = yield* argsSteps(
       call.args,
       ctx,
       depth,
     );
     try {
-      return await sysImpl.execute(resolvedArgs, {
+      return yield* settled(sysImpl.execute(resolvedArgs, {
         dataContext: ctx.dataContext,
         collectionIndices: ctx.collectionIndices,
         locale: ctx.locale ?? ctx.rpc.getLocale(),
@@ -1603,7 +1669,7 @@ export async function evaluateImperativeFunctionCall(
         catalogRegistry: ctx.rpc.catalogRegistry,
         functionRegistry: ctx.rpc.functionRegistry,
         callDepth: depth,
-      });
+      }));
     } catch (err) {
       if (err instanceof ReportedEvalError) {
         throw err;
@@ -1682,7 +1748,7 @@ export async function evaluateImperativeFunctionCall(
   }
 
   // 4. Sequentially resolve arguments (preserving order and halting on first failure).
-  const resolvedArgs = await evaluateImperativeArgsSequential(
+  const resolvedArgs = yield* argsSteps(
     call.args,
     ctx,
     depth,
@@ -1726,7 +1792,7 @@ export async function evaluateImperativeFunctionCall(
     };
 
     try {
-      return await impl.execute(parsed.args, execCtx);
+      return yield* settled(impl.execute(parsed.args, execCtx));
     } catch (err) {
       if (err instanceof ReportedEvalError) {
         throw err;
@@ -1768,7 +1834,7 @@ export async function evaluateImperativeFunctionCall(
   });
 
   try {
-    return await promise;
+    return yield* settled(promise);
   } catch (err) {
     if (
       err instanceof A2uiRpcError &&
@@ -1781,11 +1847,11 @@ export async function evaluateImperativeFunctionCall(
   }
 }
 
-async function evaluateImperativeArgsSequential(
+function* argsSteps(
   rawArgs: Readonly<Record<string, unknown>> | undefined,
   ctx: ImperativeEvalContext,
   depth: number,
-): Promise<Record<string, unknown>> {
+): EvaluationSteps<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   if (!rawArgs) {
     return out;
@@ -1795,7 +1861,7 @@ async function evaluateImperativeArgsSequential(
     defineOwn(
       out,
       key,
-      await evaluateImperativeValue(rawArgs[key], argCtx),
+      yield* valueSteps(rawArgs[key], argCtx),
     );
   }
   return out;
@@ -1804,19 +1870,38 @@ async function evaluateImperativeArgsSequential(
 /**
  * Recursively evaluates any A2UI v1.0 `DynamicValue` imperatively in sequential
  * order (for action `functionCall` arguments, event `context`/`userMessage`,
- * and `callRendererFunction` arguments).
+ * and `callRendererFunction` arguments). Bindings are read during the call
+ * itself, up to the first asynchronous function.
  */
 export async function evaluateImperativeValue(
   value: unknown,
   ctx: ImperativeEvalContext,
 ): Promise<unknown> {
+  return resolveImperativeValue(value, ctx);
+}
+
+/**
+ * `evaluateImperativeValue` for a caller that goes on at once when nothing has
+ * to be waited for: gives a promise only after an asynchronous function.
+ */
+export function resolveImperativeValue(
+  value: unknown,
+  ctx: ImperativeEvalContext,
+): unknown {
+  return runEvaluation(valueSteps(value, ctx));
+}
+
+function* valueSteps(
+  value: unknown,
+  ctx: ImperativeEvalContext,
+): EvaluationSteps<unknown> {
   if (value === null || value === undefined || typeof value !== "object") {
     return value;
   }
   if (Array.isArray(value)) {
     const out: unknown[] = [];
     for (let i = 0; i < value.length; i += 1) {
-      out.push(await evaluateImperativeValue(value[i], ctx));
+      out.push(yield* valueSteps(value[i], ctx));
     }
     return out;
   }
@@ -1824,7 +1909,7 @@ export async function evaluateImperativeValue(
     return ctx.dataContext.get(value["@path"]);
   }
   if (isV1FunctionCall(value)) {
-    return evaluateImperativeFunctionCall(value, ctx);
+    return yield* functionCallSteps(value, ctx);
   }
 
   const obj = value as Record<string, unknown>;
@@ -1833,7 +1918,7 @@ export async function evaluateImperativeValue(
     defineOwn(
       out,
       unescapeAtKey(key),
-      await evaluateImperativeValue(obj[key], ctx),
+      yield* valueSteps(obj[key], ctx),
     );
   }
   return out;

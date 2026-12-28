@@ -23,7 +23,8 @@ import {
   ReportedEvalError,
   RpcManager,
   evaluateImperativeFunctionCall,
-  evaluateImperativeValue,
+  isThenable,
+  resolveImperativeValue,
   type ImperativeEvalContext,
 } from "./rpc";
 
@@ -398,7 +399,9 @@ async function dispatchEventAction(
       }
 
       try {
-        const resolved = await evaluateImperativeValue(rawVal, evalCtx);
+        // Without a promise to wait for, every entry is read in one go.
+        const pending = resolveImperativeValue(rawVal, evalCtx);
+        const resolved = isThenable(pending) ? await pending : pending;
         defineOwn(resolvedContext, unescapeAtKey(key), resolved);
       } catch (err) {
         if (err instanceof ReportedEvalError) {
@@ -436,7 +439,8 @@ async function dispatchEventAction(
 
     let evaluatedMsg: unknown;
     try {
-      evaluatedMsg = await evaluateImperativeValue(rawUserMsg, evalCtx);
+      const pending = resolveImperativeValue(rawUserMsg, evalCtx);
+      evaluatedMsg = isThenable(pending) ? await pending : pending;
     } catch (err) {
       if (err instanceof ReportedEvalError) {
         return err.cancelled ? { kind: "cancelled" } : { kind: "failed" };
