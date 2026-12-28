@@ -215,8 +215,13 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
               />
             </Button>
           </View>
-          {/* Content taller than the window scrolls; Close stays above it. */}
-          <Scroll class="shrink" testID={`${props.testId}:content`}>
+          {/* Content taller than the window scrolls; Close stays above it. On a
+              phone the first tap after typing must reach a button in it. */}
+          <Scroll
+            class="shrink"
+            keyboardShouldPersistTaps="handled"
+            testID={`${props.testId}:content`}
+          >
             <Each
               of={isOpen() && contentNode() ? [contentNode()!] : []}
               key={(child) => child.id}
