@@ -405,3 +405,28 @@ describe("deepEqual edges", () => {
     expect(deepEqual({ 0: "a", 1: "b" }, ["a", "b"])).toBe(false);
   });
 });
+
+describe("DataModel with many subscriptions", () => {
+  // nsh stops a call into JS after 2 s of work, and one deleteSurface or one
+  // shorter list drops every subscription of its rows in a single call.
+  test("drops 20,000 of them in one call", async () => {
+    const model = new DataModel({ rows: [] });
+    let calls = 0;
+    const subscriptions = Array.from({ length: 20_000 }, (_, i) =>
+      model.subscribe(`/rows/${i % 10_000}`, () => {
+        calls += 1;
+      }),
+    );
+    // Lets the runner start a new call, with a budget of its own.
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    for (const subscription of subscriptions.slice(1)) {
+      subscription.unsubscribe();
+    }
+
+    expect(model.activeSubscriptionCount).toBe(1);
+    model.set("/rows/0", "only");
+    expect(calls).toBe(1);
+    expect(subscriptions[0]!.value).toBe("only");
+  });
+});

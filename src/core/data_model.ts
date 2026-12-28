@@ -349,7 +349,8 @@ function deleteAtSegments(
 export class DataModel {
   private root: unknown;
   private readonly limits: PointerLimits;
-  private readonly watchers: WatcherEntry[] = [];
+  /** In subscription order; a set, so dropping one does not search the rest. */
+  private readonly watchers = new Set<WatcherEntry>();
   private readonly afterCommitListeners: Array<(changeSet: ChangeSet) => void> =
     [];
   private nextWatcherId = 1;
@@ -447,7 +448,7 @@ export class DataModel {
       active: true,
     };
     this.nextWatcherId += 1;
-    this.watchers.push(entry);
+    this.watchers.add(entry);
 
     return {
       path: entry.canonical,
@@ -459,10 +460,7 @@ export class DataModel {
           return;
         }
         entry.active = false;
-        const idx = this.watchers.indexOf(entry);
-        if (idx >= 0) {
-          this.watchers.splice(idx, 1);
-        }
+        this.watchers.delete(entry);
       },
     };
   }
@@ -488,15 +486,15 @@ export class DataModel {
 
   /** Total number of active path watchers and after-commit listeners. */
   get activeSubscriptionCount(): number {
-    return this.watchers.length + this.afterCommitListeners.length;
+    return this.watchers.size + this.afterCommitListeners.length;
   }
 
   /** Detaches all observers so no subsequent writes notify them. */
   dispose(): void {
-    for (let i = 0; i < this.watchers.length; i += 1) {
-      this.watchers[i]!.active = false;
+    for (const entry of this.watchers) {
+      entry.active = false;
     }
-    this.watchers.length = 0;
+    this.watchers.clear();
     this.afterCommitListeners.length = 0;
   }
 
@@ -517,8 +515,7 @@ export class DataModel {
     const toNotify: Array<{ entry: WatcherEntry; value: unknown }> = [];
     const notifiedPaths: CanonicalPointer[] = [];
 
-    for (let i = 0; i < this.watchers.length; i += 1) {
-      const entry = this.watchers[i]!;
+    for (const entry of this.watchers) {
       if (!entry.active) {
         continue;
       }

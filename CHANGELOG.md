@@ -66,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the limit is refused with `RECURSION_LIMIT_EXCEEDED`; scalars are never
   refused. Before, they carried no JSON depth check of their own. Nested
   `@call`s in `args` now meet this limit before the RPC call depth (32).
+- A long list can be shortened, and its surface deleted, within the 2 s `nsh` gives one call: dropping a data subscription no longer searches all the others. With 10,000 rows the call was stopped halfway, so a deleted surface stayed in the store and a new one with its ID was never shown.
 
 ### Changed
 
