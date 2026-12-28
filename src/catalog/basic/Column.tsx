@@ -13,6 +13,7 @@ import {
   type JSX,
   type ViewStyle,
 } from "nsh";
+import type { ComponentNode } from "../../core/resolver";
 import {
   buildAccessibilitySnapshot,
   buildViewAccessibilityProps,
@@ -45,11 +46,13 @@ export function BasicColumn(props: A2uiComponentProps): JSX.Element {
   // Measured on `nsh 0.11.1` (--target tui): two or more growing children of a
   // column split its whole height by weight, not only the space left over, so the
   // one with much content is cut (headless and web keep each at its content).
-  // In a box of its own a child grows no further than its content.
-  const boxChildren = computed(
+  // Then the children are drawn without their weight, at the height of their
+  // content. Only that style changes, so no child is built again.
+  const weightOf = (child: ComponentNode): unknown =>
+    props.store.nodeBridge(child).prop("weight")();
+  const dropWeights = computed(
     () =>
-      isTerminal &&
-      children().filter((child) => (unwrapNumber(child.props["weight"]) ?? 0) > 0)
+      children().filter((child) => (unwrapNumber(weightOf(child)) ?? 0) > 0)
         .length > 1,
   );
   const a11y = computed(() => normalizeAccessibility(props.bridge.accessibility()));
@@ -91,11 +94,17 @@ export function BasicColumn(props: A2uiComponentProps): JSX.Element {
       accessibilityLiveRegion={a11yProps().accessibilityLiveRegion}
     >
       <Each of={children()} key={(child) => child.id}>
-        {(child) => (
-          <If when={boxChildren()} else={props.renderNode(child())}>
-            <View>{props.renderNode(child())}</View>
-          </If>
-        )}
+        {(child) =>
+          props.renderNode(
+            child(),
+            isTerminal
+              ? {
+                  weight: () =>
+                    dropWeights() ? undefined : weightOf(child()),
+                }
+              : undefined,
+          )
+        }
       </Each>
     </View>
   );

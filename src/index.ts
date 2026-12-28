@@ -320,6 +320,7 @@ export {
   unwrapString,
   weightStyle,
   type A2uiComponentProps,
+  type RenderNodeOptions,
   type A2uiComponentRenderer,
   type A2uiNodeProps,
   type A2uiSurfaceProps,

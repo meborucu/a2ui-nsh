@@ -23,12 +23,14 @@ import {
   ComponentRegistry,
   type A2uiComponentProps,
   type A2uiComponentRenderer,
+  type RenderNodeOptions,
 } from "./registry";
 
 export {
   ComponentRegistry,
   type A2uiComponentProps,
   type A2uiComponentRenderer,
+  type RenderNodeOptions,
 } from "./registry";
 
 /** Deterministic `testID` for a rendered `ComponentNode` within a surface. */
@@ -106,6 +108,8 @@ export interface A2uiNodeProps {
   readonly registry: ComponentRegistry;
   /** Prefix used when building `testID`s (defaults to `store.surfaceId`). */
   readonly testIdPrefix?: string;
+  /** Read instead of the node's own `weight` when the parent decides it. */
+  readonly weight?: () => unknown;
   /** Optional lifecycle probe invoked once when a resolved node mounts. */
   readonly onNodeMount?: (node: ComponentNode) => void;
   /** Optional lifecycle probe invoked when a mounted node unmounts. */
@@ -129,9 +133,13 @@ export interface A2uiNodeProps {
 export function A2uiNode(props: A2uiNodeProps): JSX.Element {
   const prefix = props.testIdPrefix ?? props.store.surfaceId;
 
-  const renderChild = (child: ComponentNode): JSX.Element => (
+  const renderChild = (
+    child: ComponentNode,
+    options?: RenderNodeOptions,
+  ): JSX.Element => (
     <A2uiNode
       node={child}
+      weight={options?.weight}
       store={props.store}
       registry={props.registry}
       testIdPrefix={prefix}
@@ -181,7 +189,10 @@ export function A2uiNode(props: A2uiNodeProps): JSX.Element {
           );
         }
 
-        const bridge = props.store.nodeBridge(node);
+        const ownBridge = props.store.nodeBridge(node);
+        const bridge = props.weight
+          ? ownBridge.withProp("weight", props.weight)
+          : ownBridge;
         props.onNodeMount?.(node);
         if (props.onNodeUnmount) {
           const reportUnmount = props.onNodeUnmount;

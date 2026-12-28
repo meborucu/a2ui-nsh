@@ -140,6 +140,17 @@ export class ReactiveComponentNode<TProps extends NodeProps = NodeProps> {
     return sig as Accessor<V>;
   }
 
+  /**
+   * The same node with `key` read from `accessor` instead of its own props, so a
+   * parent can decide one prop of a child it renders.
+   */
+  withProp(key: string, accessor: Accessor<unknown>): ReactiveComponentNode<TProps> {
+    const view = Object.create(this) as ReactiveComponentNode<TProps>;
+    view.prop = <V = unknown>(name: string): Accessor<V> =>
+      name === key ? (accessor as Accessor<V>) : this.prop<V>(name);
+    return view;
+  }
+
   /** Detaches bridge listeners from the underlying `ComponentNode`. Idempotent. */
   dispose(): void {
     if (this._disposed) {

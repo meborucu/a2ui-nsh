@@ -560,6 +560,79 @@ describe("Real-target 18-component Basic Catalog v1 suite", () => {
     expect(below.y).toBeGreaterThanOrEqual(last.y + last.height);
   });
 
+  test("a Column keeps its children when their weights change, and follows a weight that arrives later", async () => {
+    const lines = ["l1", "l2", "l3", "l4", "l5", "l6"];
+    const app = await open(APP_ENTRY, {
+      width: 640,
+      height: 384,
+      host: {
+        params: {
+          messages: [
+            {
+              version: "1.0",
+              createSurface: {
+                surfaceId: "later",
+                catalogId: BASIC_CATALOG_ID,
+                components: [
+                  { id: "root", component: "Column", children: ["tabs", "short"] },
+                  {
+                    id: "tabs",
+                    component: "Tabs",
+                    weight: 1,
+                    tabs: [
+                      { title: "One", child: "p1" },
+                      { title: "Two", child: "p2" },
+                    ],
+                  },
+                  { id: "p1", component: "Text", text: "Panel one" },
+                  { id: "p2", component: "Column", children: lines },
+                  ...lines.map((id) => ({
+                    id,
+                    component: "Text",
+                    text: `Line ${id}`,
+                  })),
+                  { id: "short", component: "Text", text: "Below" },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    });
+    const update = (components: readonly unknown[]): Promise<void> =>
+      app.host.send("a2ui.message", {
+        version: "1.0",
+        updateComponents: { surfaceId: "later", components },
+      });
+    const belowTheLines = (): boolean => {
+      const last = app.layout("text:Line l6");
+      const below = app.layout("text:Below");
+      return !!last && !!below && below.y >= last.y + last.height;
+    };
+
+    await app.press("text:Two");
+    await app.waitFor("text:Line l6");
+
+    // One weighted child becomes two, by a weight that arrives later.
+    await update([{ id: "short", component: "Text", text: "Below, weighted", weight: 2 }]);
+    await app.waitFor("text:Below, weighted");
+    await update([{ id: "short", component: "Text", text: "Below", weight: 2 }]);
+    await app.waitFor("text:Below");
+    expect(app.shows("text:Line l6")).toBe(true);
+    await app.waitUntil(belowTheLines);
+
+    // Back to one, then two again with a new child: the chosen tab stays.
+    await update([{ id: "short", component: "Text", text: "Below" }]);
+    await update([
+      { id: "root", component: "Column", children: ["tabs", "short", "new"] },
+      { id: "new", component: "Text", text: "New", weight: 1 },
+    ]);
+    await app.waitFor("text:New");
+    expect(app.shows("text:Line l6")).toBe(true);
+    await app.waitUntil(belowTheLines);
+    expect(app.shows("text:errors=0")).toBe(true);
+  });
+
   test("exercises TextField, CheckBox, ChoicePicker (radio+filterable chips), Slider, DateTimeInput, check-gated Button, and Modal", async () => {
     const app = await open(APP_ENTRY, {
       platform: "macos",

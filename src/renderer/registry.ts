@@ -14,6 +14,12 @@ import type {
 } from "../store/surface_store";
 import type { AccessibilitySnapshot } from "./accessibility";
 
+/** What a parent may decide about a child it renders. */
+export interface RenderNodeOptions {
+  /** Read instead of the child's own `weight`; `undefined` leaves it without one. */
+  readonly weight?: () => unknown;
+}
+
 /** Props passed by `A2uiSurface` to every registered catalog component renderer. */
 export interface A2uiComponentProps {
   /** Underlying pure-TS `ComponentNode` from the T8 resolver. */
@@ -23,7 +29,10 @@ export interface A2uiComponentProps {
   /** Owning T8 `SurfaceSignalStore`. */
   readonly store: SurfaceSignalStore;
   /** Recursively renders a child `ComponentNode` within the same surface. */
-  readonly renderNode: (child: ComponentNode) => JSX.Element;
+  readonly renderNode: (
+    child: ComponentNode,
+    options?: RenderNodeOptions,
+  ) => JSX.Element;
   /** Deterministic `testID` for this node instance (`<surfaceId>:<instanceId>`). */
   readonly testId: string;
   /** Optional test-mode accessibility snapshot reporter (Spec 001 §3 Gap #3). */
