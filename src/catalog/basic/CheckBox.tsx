@@ -155,7 +155,7 @@ export function BasicCheckBox(props: A2uiComponentProps): JSX.Element {
         }
         onChange={(event) => {
           writeBinding(valueProp(), event.checked);
-          modalTrigger?.openModal();
+          modalTrigger?.openModal(props.node);
         }}
       >
         <Text

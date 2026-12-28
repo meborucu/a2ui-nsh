@@ -96,6 +96,55 @@ describe("Modal opened by a control in its trigger", () => {
     expect(await read(app, "/ok")).toBe(true);
   });
 
+  test("a control inside a Row trigger does not open the modal while its own check fails", async () => {
+    for (const [control, press, wrong, right] of [
+      [
+        {
+          component: "CheckBox",
+          label: "Agree",
+          "@checks": [{ condition: { "@path": "/v" }, message: "Not this" }],
+        },
+        ["role:checkbox", "role:checkbox"],
+        false,
+        true,
+      ],
+      [
+        {
+          component: "ChoicePicker",
+          label: "Size",
+          variant: "multipleSelection",
+          options: OPTIONS,
+          "@checks": [
+            {
+              condition: {
+                "@call": "length",
+                args: { value: { "@path": "/v" }, max: 1 },
+              },
+              message: "Not this",
+            },
+          ],
+        },
+        ["label:Large", "label:Small"],
+        ["s", "l"],
+        ["l"],
+      ],
+    ] as const) {
+      const app = await openModalWith(
+        { component: "Row", children: ["ctl"] },
+        [{ id: "ctl", ...control, value: { "@path": "/v" } }],
+        { v: control.component === "CheckBox" ? true : ["s"] },
+      );
+      await app.press(press[0]);
+      await app.waitFor("text:Not this");
+      expect(await read(app, "/v")).toEqual(wrong);
+      expect(app.shows("text:Dialog body")).toBe(false);
+
+      await app.press(press[1]);
+      await app.waitFor("text:Dialog body");
+      expect(await read(app, "/v")).toEqual(right);
+    }
+  });
+
   for (const [variant, displayStyle, chosen] of [
     ["mutuallyExclusive", "checkbox", ["l"]],
     ["mutuallyExclusive", "chips", ["l"]],

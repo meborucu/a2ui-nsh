@@ -193,7 +193,7 @@ export function BasicChoicePicker(props: A2uiComponentProps): JSX.Element {
     } else {
       writeBinding(valueProp(), [optionValue]);
     }
-    modalTrigger?.openModal();
+    modalTrigger?.openModal(props.node);
   };
 
   return (

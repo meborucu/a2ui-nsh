@@ -45,8 +45,11 @@ import { BASIC_ICON_PATHS } from "./icon_paths";
 
 /** Controller exposed via `ModalTriggerContext` to pressable descendants of a `Modal.trigger`. */
 export interface ModalTriggerController {
-  /** Opens the enclosing `Modal` unless its trigger's `@checks` currently fail. */
-  readonly openModal: () => void;
+  /**
+   * Opens the enclosing `Modal` unless the `@checks` of its trigger currently
+   * fail, or those of `control`, the node inside the trigger that was used.
+   */
+  readonly openModal: (control?: ComponentNode) => void;
   /** Whether the enclosing `Modal` is currently open. */
   readonly isOpen: () => boolean;
 }
@@ -88,17 +91,15 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
   const isOpen = signal(false);
   let triggerRef: ViewRef | undefined;
 
-  const isTriggerValid = (): boolean => {
-    const trig = triggerNode();
-    return trig === undefined || trig.props["isValid"] !== false;
-  };
+  const isValid = (node: ComponentNode | undefined): boolean =>
+    node === undefined || node.props["isValid"] !== false;
 
   const restoreTriggerFocus = (): void => {
     triggerRef?.focus();
   };
 
-  const openModal = (): void => {
-    if (!isTriggerValid()) {
+  const openModal = (control?: ComponentNode): void => {
+    if (!isValid(triggerNode()) || !isValid(control)) {
       return;
     }
     isOpen.set(true);
@@ -157,7 +158,7 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
             triggerRef = el;
           }}
           testID={`${props.testId}:trigger`}
-          onPress={openModal}
+          onPress={() => openModal()}
           focusable={triggerHasOwnFocusStop() ? false : undefined}
           accessibilityState={{ expanded: isOpen(), hasPopup: true }}
         >
