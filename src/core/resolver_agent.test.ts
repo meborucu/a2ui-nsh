@@ -255,6 +255,48 @@ describe("NodeResolver agent functions", () => {
     await s.answer(1, { value: "Bora Ltd" });
     expect(rows().map(textOf)).toEqual(["Ada Ltd", "Ada Ltd"]);
     expect(s.calls.length).toBe(2);
+    expect(s.errors).toEqual([]);
+  });
+
+  test("a removed list row sends no call and reports no error", () => {
+    // Without its row the first input is "TR-", a new one; the second is missing.
+    const composed = {
+      "@call": "vatName",
+      args: { id: { "@call": "formatString", args: { value: "TR-${id}" } } },
+    };
+    for (const [call, sent] of [
+      [composed, ["TR-A", "TR-B", "TR-C"]],
+      [vatName("id"), ["A", "B", "C"]],
+    ] as const) {
+      for (const row of [
+        { text: call },
+        { text: "x", "@accessibility": { label: call } },
+        {
+          component: "TextField",
+          label: "VAT",
+          value: { "@path": "id" },
+          "@checks": [{ condition: call, message: "bad" }],
+        },
+      ]) {
+        const s = open(
+          [
+            {
+              id: "root",
+              component: "Column",
+              children: { componentId: "row", path: "/rows" },
+            },
+            { id: "row", component: "Text", ...row },
+          ],
+          { rows: [{ id: "A" }, { id: "B" }, { id: "C" }] },
+        );
+        expect(s.ids()).toEqual(sent);
+        s.set("/rows", [{ id: "A" }]);
+        expect((s.root().props["children"] as unknown[]).length).toBe(1);
+        s.set("/rows", []);
+        expect(s.ids()).toEqual(sent);
+        expect(s.errors).toEqual([]);
+      }
+    }
   });
 
   test("an accessibility label takes the agent's answer", async () => {

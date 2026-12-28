@@ -1052,6 +1052,8 @@ interface AgentEvaluation {
   readonly expression: unknown;
   readonly collectionIndices: readonly number[] | undefined;
   readonly evaluation: ReactiveEvaluation;
+  /** Whether data it read changed since it was last evaluated. */
+  inputChanged: boolean;
   /** The value shown while a call for changed arguments is on its way. */
   settledValue: unknown;
 }
@@ -1792,23 +1794,36 @@ export class NodeResolver {
       deepEqual(entry.collectionIndices, evalCtx.collectionIndices)
     ) {
       record.staleEvaluations.delete(site);
+      if (entry.inputChanged) {
+        // Cleared after the call, so its `onChange` does not refresh the node again.
+        entry.evaluation.evaluateNow();
+        entry.inputChanged = false;
+      }
     } else {
-      let created = false;
+      let created: AgentEvaluation | undefined;
       const evaluation = processor.evaluateBinding(this.surface.id, expression, {
         scope: record.node.dataPath,
         collectionIndices: evalCtx.collectionIndices,
         locale: this.locale,
         onChange: () => {
-          if (created) {
+          if (created && !created.inputChanged) {
             this.refreshSoon(record);
           }
         },
+        // Evaluated when the node is, after the commit: by then a list row the
+        // commit removed is disposed, and its expression asks for nothing.
+        onInputChange: () => {
+          if (created && !record.node.disposed && !this._disposed) {
+            created.inputChanged = true;
+            this.dirtyRecords.add(record);
+          }
+        },
       });
-      created = true;
-      entry = {
+      entry = created = {
         expression,
         collectionIndices: evalCtx.collectionIndices,
         evaluation,
+        inputChanged: false,
         settledValue: undefined,
       };
     }
@@ -1820,8 +1835,8 @@ export class NodeResolver {
   }
 
   /**
-   * Re-materializes `record` after the running data commit, or in a microtask
-   * when an answer of the agent, not a commit, changed it.
+   * Re-materializes `record` in a microtask, as an answer of the agent, not a
+   * data commit, changed it.
    */
   private refreshSoon(record: NodeRecord): void {
     if (record.node.disposed || this._disposed) {

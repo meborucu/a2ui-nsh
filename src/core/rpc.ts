@@ -1890,6 +1890,11 @@ export interface ReactiveEvaluationOptions {
   readonly collectionIndices?: readonly number[];
   readonly locale?: string;
   readonly onChange?: (value: unknown, status: ReactiveEvaluationStatus) => void;
+  /**
+   * Called when data the expression read has changed, instead of evaluating
+   * again at once. The owner calls `evaluateNow()` if it still needs the value.
+   */
+  readonly onInputChange?: () => void;
 }
 
 type NodeEvalOutcome =
@@ -1920,6 +1925,7 @@ export class ReactiveEvaluation {
     value: unknown,
     status: ReactiveEvaluationStatus,
   ) => void;
+  private readonly onInputChange?: () => void;
 
   private currentValue: unknown = null;
   private currentStatus: ReactiveEvaluationStatus = "pending";
@@ -1946,6 +1952,7 @@ export class ReactiveEvaluation {
     this.collectionIndices = options.collectionIndices;
     this.locale = options.locale;
     this.onChange = options.onChange;
+    this.onInputChange = options.onInputChange;
 
     this.rpc.registerReactiveBinding(surfaceId, this);
     this.evaluateNow();
@@ -2044,7 +2051,11 @@ export class ReactiveEvaluation {
     for (const path of neededPaths) {
       if (!this.dataSubs.has(path)) {
         const sub = model.subscribe(path, () => {
-          this.evaluateNow();
+          if (this.onInputChange) {
+            this.onInputChange();
+          } else {
+            this.evaluateNow();
+          }
         });
         this.dataSubs.set(path, sub);
       }
