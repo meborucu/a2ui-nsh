@@ -25,6 +25,7 @@
  *   waits; `a2ui.scanAnswer` with `{ value: "code" }` fills the draft,
  *   `{ value: null }` cancels, and `{ fails: true }` rejects (the `scan`
  *   renderer option);
+ * - `numberEdit`: optional, maps typed text to a value or error.
  * - `againstBeforeLabel`: optional, the words after a `Metric`'s change;
  * - `openArticle`: optional, a `Field` article panel More button posts
  *   `a2ui.openArticle` with `{ id }` (the `openArticle` renderer option);
@@ -184,6 +185,7 @@ function XlargeHarnessApp(): JSX.Element {
     host.on("a2ui.advance", (payload) => timers.advance(typeof payload === "number" ? payload : 0));
   }
 
+  const numbers = asRecord(params["numberEdit"]);
   const registry = createBasicCatalogRegistry();
   registerXlargeCatalogComponents(registry, {
     answer: () => answer(),
@@ -230,6 +232,23 @@ function XlargeHarnessApp(): JSX.Element {
             });
           }
         : undefined,
+    numberEdit: numbers === null ? undefined : (input) => {
+      safePost("a2ui.numberEdit", { input });
+      let text = "";
+      return {
+        change(value) {
+          text = value;
+          safePost("a2ui.numberEdit", { change: text });
+        },
+        read() {
+          safePost("a2ui.numberEdit", { read: text });
+          const result = asRecord(numbers[text]);
+          if (typeof result?.["error"] === "string") return { error: result["error"] };
+          const value = result?.["value"];
+          return { value: typeof value === "string" || value === null ? value : text };
+        },
+      };
+    },
     againstBeforeLabel:
       typeof params["againstBeforeLabel"] === "string" ? params["againstBeforeLabel"] : undefined,
     announce: (message) => safePost("a2ui.announce", { message }),

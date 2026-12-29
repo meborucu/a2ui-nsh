@@ -72,10 +72,13 @@ import {
 } from "./ask";
 import {
   FormDraftContext,
+  checkFields,
   createFormDraft,
   readGuard,
+  type NumberEdit,
   type ResolvedXlargeOptions,
 } from "./context";
+import { FieldError } from "./FieldError";
 import { formAnswerText } from "./form_answer";
 import { matrixCells, matrixGrid, type MatrixGrid, type MatrixQuantities } from "./matrix";
 import {
@@ -85,7 +88,6 @@ import {
   buttonVariant,
   guardShown,
   heldValues,
-  missingRequired,
   onceContext,
   onceKey,
   type ButtonVariant,
@@ -232,6 +234,14 @@ export function createXlargeForm(
     const variantCode = computed(() => draftText(draft.values()[variantField()]));
     const grid = signal<MatrixGrid | undefined>(undefined);
     const quantities = signal<MatrixQuantities>({});
+    const cellKey = (row: string, column: string) => JSON.stringify([row, column]);
+    const cellEdits = new Map<string, NumberEdit>();
+    const cellErrors = signal<Readonly<Record<string, string>>>({});
+    const resetQuantities = (): void => {
+      cellEdits.clear();
+      cellErrors.set({});
+      quantities.set({});
+    };
     const matrixFailed = signal(false);
     let matrixTimer: unknown;
     let matrixWaiting:
@@ -251,7 +261,7 @@ export function createXlargeForm(
       const value = product();
       cancelMatrixWait();
       grid.set(undefined);
-      quantities.set({});
+      resetQuantities();
       matrixFailed.set(false);
       if (action === undefined || value.trim() === "") {
         return;
@@ -278,7 +288,7 @@ export function createXlargeForm(
       }
       matrixWaiting = undefined;
       grid.set(matrixGrid(answer));
-      quantities.set({});
+      resetQuantities();
     });
     cleanup(cancelMatrixWait);
 
@@ -352,6 +362,17 @@ export function createXlargeForm(
     };
 
     const setQuantity = (rowId: string, columnId: string, value: string): void => {
+      if (options.numberEdit) {
+        const key = cellKey(rowId, columnId);
+        const edit = cellEdits.get(key) ?? options.numberEdit("decimal");
+        cellEdits.set(key, edit);
+        edit.change(value);
+        if (cellErrors()[key] !== undefined) {
+          const next = { ...cellErrors() };
+          delete next[key];
+          cellErrors.set(next);
+        }
+      }
       quantities.update((prev) => ({
         ...prev,
         [rowId]: { ...(prev[rowId] ?? {}), [columnId]: value },
@@ -361,30 +382,34 @@ export function createXlargeForm(
     // The key repeated submits of a `once` form share until the host accepts one.
     let idempotencyKey: string | undefined;
 
-    const validate = (): boolean => {
-      const fields = collectFieldSpecs(props.node);
-      const missing = missingRequired(fields, draft.values());
-      if (missing.length > 0) {
-        const errors: Record<string, string> = {};
-        for (const name of missing) {
-          errors[name] = options.requiredMessage;
-        }
-        draft.errors.set(errors);
-        return false;
-      }
-      draft.errors.set({});
-      return true;
+    const validate = () => {
+      const checked = checkFields(draft, collectFieldSpecs(props.node), options.requiredMessage);
+      const errors: Record<string, string> = {};
+      const cells = matrixAction() === undefined ? undefined : matrixCells(
+        grid(), quantities(), (row, column, value) => {
+          const key = cellKey(row.id, column.id);
+          const edit = cellEdits.get(key);
+          if (!edit) return value;
+          const result = edit.read();
+          if ("value" in result) return result.value;
+          errors[key] = `${row.label} ${column.label}: ${result.error}`;
+          return null;
+        },
+      );
+      cellErrors.set(errors);
+      if (!checked || Object.keys(errors).length > 0) return undefined;
+      const held = heldValues(
+        checked.fields,
+        applyVariantPick(checked.values, variantField(), pickedVariant()),
+      );
+      return { held, cells };
     };
 
     const send = async (): Promise<void> => {
-      if (sending() || !validate()) {
-        return;
-      }
-      const fields = collectFieldSpecs(props.node);
-      const held = heldValues(
-        fields,
-        applyVariantPick(draft.values(), variantField(), pickedVariant()),
-      );
+      if (sending()) return;
+      const checked = validate();
+      if (!checked) return;
+      const { held, cells } = checked;
       const read = (path: string): unknown =>
         props.store.dataSignal(path, props.node.dataPath)();
       const version = actionContext(
@@ -392,8 +417,6 @@ export function createXlargeForm(
         read,
         props.store.surface.components.get(props.node.componentId)?.properties["version"],
       );
-      const cells =
-        matrixAction() === undefined ? undefined : matrixCells(grid(), quantities());
 
       let payload: {
         readonly name: string;
@@ -574,6 +597,11 @@ export function createXlargeForm(
                               testID={`${props.testId}:matrix:cell:${row().id}:${column().id}`}
                               value={String(quantities()[row().id]?.[column().id] ?? "")}
                               keyboardType="decimal-pad"
+                              accessibilityState={
+                                cellErrors()[cellKey(row().id, column().id)] !== undefined
+                                  ? { invalid: true }
+                                  : undefined
+                              }
                               accessibilityLabel={`${row().label} ${column().label}`}
                               class="min-h-[44px] flex-1 rounded-(--radius) border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus-visible:outline-2"
                               onChange={(event) =>
@@ -587,6 +615,15 @@ export function createXlargeForm(
                   </Each>
                 </View>
               </If>
+              <Each of={Object.keys(cellErrors())} key={(key) => key}>
+                {(key) => (
+                  <FieldError
+                    testId={`${props.testId}:matrix:error:${key()}`}
+                    message={cellErrors()[key()] ?? ""}
+                    announce={options.announce}
+                  />
+                )}
+              </Each>
               <If when={matrixFailed()}>
                 <Text testID={`${props.testId}:matrix:failed`} class="text-sm text-destructive">
                   {options.translate("matrix.failed")}

@@ -41,6 +41,7 @@ export function harnessOptions(
         "a2ui.preview": null,
         "a2ui.upload": null,
         "a2ui.uploadAnswer": null,
+        "a2ui.numberEdit": null,
         "a2ui.scan": null,
         "a2ui.scanAnswer": null,
         "a2ui.scanAborted": null,
