@@ -134,7 +134,7 @@ function resolveCatalogForCall(
     );
   }
 
-  const catalog = registry.get(targetId);
+  const catalog = registry.get(targetId, context.seesCatalog);
   if (!catalog || !isV10ProtocolVersion(catalog.protocolVersion)) {
     throw new A2uiCatalogError(
       "CATALOG_NOT_FOUND",
@@ -564,6 +564,7 @@ export function evaluateSurfaceComponents(
       surfaceId: surface.id,
       caller: "renderer",
       catalogRegistry: options.catalogRegistry,
+      seesCatalog: surface.seesCatalog,
       functionRegistry: options.functionRegistry ?? DEFAULT_FUNCTION_REGISTRY,
     };
 

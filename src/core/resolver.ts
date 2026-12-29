@@ -1656,6 +1656,7 @@ export class NodeResolver {
       surfaceDefaultCatalogId: this.surface.defaultCatalogId,
       inheritedCatalogId: model.catalogId,
       catalogRegistry: this.catalogRegistry,
+      seesCatalog: this.surface.seesCatalog,
       functionRegistry: this.functionRegistry,
       caller: "renderer",
       userActivation: false,

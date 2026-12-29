@@ -173,6 +173,11 @@ export interface RpcSurfaceView {
   readonly id: string;
   readonly defaultCatalogId?: string;
   readonly dataModel: DataModel;
+  /**
+   * Whether the surface may use `catalog`: false for one added with
+   * `MessageProcessor.addCatalog` after the surface was created.
+   */
+  readonly seesCatalog?: (catalog: Catalog) => boolean;
 }
 
 export interface RpcManagerOptions {
@@ -1209,6 +1214,7 @@ export class RpcManager {
     // 1. Surface context resolution (explicit surfaceId or isolated empty model).
     let dataContext: DataContext;
     let surfaceDefaultCatalogId: string | undefined;
+    let surfaceSeesCatalog: RpcSurfaceView["seesCatalog"];
     if (surfaceId !== undefined) {
       const surface = this.getSurfaceFn?.(surfaceId);
       if (!surface) {
@@ -1216,6 +1222,7 @@ export class RpcManager {
       }
       dataContext = new DataContext(surface.dataModel, "/");
       surfaceDefaultCatalogId = surface.defaultCatalogId;
+      surfaceSeesCatalog = surface.seesCatalog;
     } else {
       dataContext = new DataContext(new DataModel({}), "/");
       surfaceDefaultCatalogId = undefined;
@@ -1235,6 +1242,11 @@ export class RpcManager {
         `Catalog '${requestedCatalogId}' protocol version '${catalog.protocolVersion}' does not match message protocol version '1.0'.`,
       );
     }
+
+    // The call may name any catalog the renderer holds; calls nested in it see
+    // that catalog and the ones of the surface.
+    const seesCatalog = (other: Catalog): boolean =>
+      other === catalog || surfaceSeesCatalog?.(other) !== false;
 
     // 3. Function definition & local implementation lookup.
     const fnDef = catalog.functions.get(fnName);
@@ -1265,6 +1277,7 @@ export class RpcManager {
     const nestedError = this.findNestedAgentCallError(
       rawArgs,
       surfaceDefaultCatalogId,
+      seesCatalog,
       userActivation,
       0,
     );
@@ -1293,6 +1306,7 @@ export class RpcManager {
         dataContext,
         surfaceId,
         surfaceDefaultCatalogId,
+        seesCatalog,
         userActivation,
         onTemplatePartError,
       );
@@ -1338,6 +1352,7 @@ export class RpcManager {
       surfaceId,
       caller: "agent",
       catalogRegistry: this.catalogRegistry,
+      seesCatalog,
       functionRegistry: this.functionRegistry,
       onTemplatePartError,
     };
@@ -1376,6 +1391,7 @@ export class RpcManager {
   private findNestedAgentCallError(
     value: unknown,
     surfaceDefaultCatalogId: string | undefined,
+    seesCatalog: (catalog: Catalog) => boolean,
     userActivation: boolean,
     callDepth: number,
   ): { readonly code: string; readonly message: string } | undefined {
@@ -1399,7 +1415,7 @@ export class RpcManager {
       const catalog =
         targetCatalogId === undefined || fnName.startsWith("@")
           ? undefined
-          : this.catalogRegistry.get(targetCatalogId);
+          : this.catalogRegistry.get(targetCatalogId, seesCatalog);
       if (catalog) {
         const err = agentBoundaryError(
           fnName,
@@ -1421,6 +1437,7 @@ export class RpcManager {
       const err = this.findNestedAgentCallError(
         child,
         surfaceDefaultCatalogId,
+        seesCatalog,
         userActivation,
         depth,
       );
@@ -1436,6 +1453,7 @@ export class RpcManager {
     dataContext: DataContext,
     surfaceId: string | undefined,
     surfaceDefaultCatalogId: string | undefined,
+    seesCatalog: (catalog: Catalog) => boolean,
     userActivation: boolean,
     onTemplatePartError: (error: Error) => void,
   ): Promise<Record<string, unknown>> {
@@ -1445,6 +1463,7 @@ export class RpcManager {
         rpc: this,
         surfaceId: surfaceId ?? "",
         surfaceDefaultCatalogId,
+        seesCatalog,
         dataContext,
         userActivation,
         allowAgentRouting: surfaceId !== undefined && this.hasOutboundListener,
@@ -1466,6 +1485,8 @@ export interface ImperativeEvalContext {
   readonly rpc: RpcManager;
   readonly surfaceId: string;
   readonly surfaceDefaultCatalogId?: string;
+  /** Which catalogs calls may use. Default: the ones `surfaceId` sees. */
+  readonly seesCatalog?: (catalog: Catalog) => boolean;
   readonly dataContext: DataContext;
   readonly collectionIndices?: readonly number[];
   readonly userActivation: boolean;
@@ -1564,6 +1585,8 @@ export async function evaluateImperativeFunctionCall(
   ctx: ImperativeEvalContext,
 ): Promise<unknown> {
   const fnName = call["@call"];
+  const seesCatalog =
+    ctx.seesCatalog ?? ctx.rpc.getSurface(ctx.surfaceId)?.seesCatalog;
   const depth = (ctx.callDepth ?? 0) + 1;
   if (depth > ctx.rpc.limits.maxCallDepth) {
     reportAndWrap(
@@ -1601,6 +1624,7 @@ export async function evaluateImperativeFunctionCall(
         surfaceId: ctx.surfaceId,
         caller: "renderer",
         catalogRegistry: ctx.rpc.catalogRegistry,
+        seesCatalog,
         functionRegistry: ctx.rpc.functionRegistry,
         callDepth: depth,
       });
@@ -1622,7 +1646,7 @@ export async function evaluateImperativeFunctionCall(
       `Surface '${ctx.surfaceId}' has no default catalogId to resolve function '${fnName}'`,
     );
   }
-  const catalog = ctx.rpc.catalogRegistry.get(targetCatalogId);
+  const catalog = ctx.rpc.catalogRegistry.get(targetCatalogId, seesCatalog);
   if (!catalog || !isV10ProtocolVersion(catalog.protocolVersion)) {
     reportAndWrap(
       ctx,
@@ -1712,6 +1736,7 @@ export async function evaluateImperativeFunctionCall(
       surfaceId: ctx.surfaceId,
       caller,
       catalogRegistry: ctx.rpc.catalogRegistry,
+      seesCatalog,
       functionRegistry: ctx.rpc.functionRegistry,
       callDepth: depth,
       onTemplatePartError: ctx.onTemplatePartError ?? ((err) => {
@@ -2176,6 +2201,7 @@ export class ReactiveEvaluation {
     >,
   ): NodeEvalOutcome {
     const fnName = call["@call"];
+    const seesCatalog = this.rpc.getSurface(this.surfaceId)?.seesCatalog;
     const nextDepth = depth + 1;
     if (nextDepth > this.rpc.limits.maxCallDepth) {
       return this.recordAndReportLocalFailure(
@@ -2221,6 +2247,7 @@ export class ReactiveEvaluation {
           surfaceId: this.surfaceId,
           caller: "renderer",
           catalogRegistry: this.rpc.catalogRegistry,
+          seesCatalog,
           functionRegistry: this.rpc.functionRegistry,
           callDepth: nextDepth,
         });
@@ -2246,7 +2273,7 @@ export class ReactiveEvaluation {
         `Surface '${this.surfaceId}' has no default catalogId to resolve function '${fnName}'`,
       );
     }
-    const catalog = this.rpc.catalogRegistry.get(targetCatalogId);
+    const catalog = this.rpc.catalogRegistry.get(targetCatalogId, seesCatalog);
     if (!catalog || !isV10ProtocolVersion(catalog.protocolVersion)) {
       return this.recordAndReportLocalFailure(
         siteKey,
@@ -2346,6 +2373,7 @@ export class ReactiveEvaluation {
           surfaceId: this.surfaceId,
           caller: "renderer",
           catalogRegistry: this.rpc.catalogRegistry,
+          seesCatalog,
           functionRegistry: this.rpc.functionRegistry,
           callDepth: nextDepth,
           onTemplatePartError: (err) => {

@@ -1737,14 +1737,19 @@ export class CatalogRegistry {
     return catalog;
   }
 
-  /** Looks up a catalog by ID or registered alias. */
-  get(catalogId: string): Catalog | undefined {
-    const direct = this.catalogs.get(catalogId);
-    if (direct) {
-      return direct;
-    }
+  /**
+   * Looks up a catalog by ID or registered alias. With `sees`, a catalog it
+   * refuses counts as not found.
+   */
+  get(
+    catalogId: string,
+    sees?: (catalog: Catalog) => boolean,
+  ): Catalog | undefined {
     const target = this.aliases.get(catalogId);
-    return target !== undefined ? this.catalogs.get(target) : undefined;
+    const catalog =
+      this.catalogs.get(catalogId) ??
+      (target !== undefined ? this.catalogs.get(target) : undefined);
+    return catalog && sees && !sees(catalog) ? undefined : catalog;
   }
 
   has(catalogId: string): boolean {

@@ -307,6 +307,7 @@ export async function dispatchAction(
     rpc,
     surfaceId,
     surfaceDefaultCatalogId,
+    seesCatalog: rpc.getSurface(surfaceId)?.seesCatalog,
     dataContext,
     collectionIndices,
     userActivation,

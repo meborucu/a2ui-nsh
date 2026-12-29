@@ -3,7 +3,12 @@
  * user-activation guards, and narrow host seams (URL opener).
  */
 
-import type { AllowedCallers, CatalogRegistry, FunctionReturnType } from "../catalog";
+import type {
+  AllowedCallers,
+  Catalog,
+  CatalogRegistry,
+  FunctionReturnType,
+} from "../catalog";
 import type { DataContext } from "../data_model";
 import type { JsonObject } from "../json_schema";
 import type { FunctionRegistry } from "./registry";
@@ -109,6 +114,11 @@ export interface FunctionExecutionContext {
   readonly caller?: FunctionCaller;
   /** Catalog registry containing loaded v1.0 catalogs available to the surface. */
   readonly catalogRegistry?: CatalogRegistry;
+  /**
+   * Whether the surface may use `catalog`: false for one added with
+   * `MessageProcessor.addCatalog` after the surface was created.
+   */
+  readonly seesCatalog?: (catalog: Catalog) => boolean;
   /** Function implementation registry. */
   readonly functionRegistry?: FunctionRegistry;
   /** Current recursion depth (managed internally). */

@@ -74,6 +74,11 @@ export interface SurfaceModel {
   readonly defaultCatalogId?: string;
   readonly sendDataModel: boolean;
   readonly metadata?: ComponentMetadata;
+  /**
+   * Whether this surface may use `catalog`: false for one added with
+   * `MessageProcessor.addCatalog` after the surface was created.
+   */
+  readonly seesCatalog?: (catalog: Catalog) => boolean;
   readonly dataModel: DataModel;
   readonly components: Map<string, ComponentModel>;
   /** Components received before 'root' arrived (permissive streaming buffer). */
@@ -112,6 +117,7 @@ class LiveSurfaceModel implements SurfaceModel {
   readonly defaultCatalogId?: string;
   readonly sendDataModel: boolean;
   readonly metadata?: ComponentMetadata;
+  readonly seesCatalog: (catalog: Catalog) => boolean;
   readonly dataModel: DataModel;
   readonly components: Map<string, ComponentModel>;
   readonly pendingComponents: Map<string, ComponentModel>;
@@ -135,6 +141,7 @@ class LiveSurfaceModel implements SurfaceModel {
     readonly defaultCatalogId?: string;
     readonly sendDataModel: boolean;
     readonly metadata?: ComponentMetadata;
+    readonly seesCatalog: (catalog: Catalog) => boolean;
     readonly dataModel: DataModel;
     readonly components: Map<string, ComponentModel>;
     readonly pendingComponents: Map<string, ComponentModel>;
@@ -146,6 +153,7 @@ class LiveSurfaceModel implements SurfaceModel {
     this.defaultCatalogId = options.defaultCatalogId;
     this.sendDataModel = options.sendDataModel;
     this.metadata = options.metadata;
+    this.seesCatalog = options.seesCatalog;
     this.dataModel = options.dataModel;
     this.components = options.components;
     this.pendingComponents = options.pendingComponents;
@@ -471,8 +479,6 @@ export class MessageProcessor {
   private catalogGeneration = 0;
   /** Catalog ID added by `addCatalog` -> the generation it arrived in. */
   private readonly addedCatalogGenerations = new Map<string, number>();
-  /** Surface -> the generation it was created in; its catalog set is fixed then. */
-  private readonly surfaceCatalogGenerations = new WeakMap<SurfaceModel, number>();
 
   constructor(options: MessageProcessorOptions = {}) {
     this.registry = options.registry ?? new CatalogRegistry();
@@ -546,21 +552,14 @@ export class MessageProcessor {
   private catalogLookupFor(
     surface: SurfaceModel,
   ): (catalogId: string) => Catalog | undefined {
-    const created =
-      this.surfaceCatalogGenerations.get(surface) ?? this.catalogGeneration;
-    return (catalogId) => {
-      const catalog = this.registry.get(catalogId);
-      if (!catalog) {
-        return undefined;
-      }
-      const added = this.addedCatalogGenerations.get(catalog.catalogId);
-      return added !== undefined && added > created ? undefined : catalog;
-    };
+    return (catalogId) => this.registry.get(catalogId, surface.seesCatalog);
   }
 
-  private registerSurface(surface: SurfaceModel): void {
-    this.surfaceCatalogGenerations.set(surface, this.catalogGeneration);
-    this.surfaceMap.set(surface.id, surface);
+  /** `seesCatalog` of a surface created now: its catalog set is fixed here. */
+  private catalogsSeenFromNow(): (catalog: Catalog) => boolean {
+    const created = this.catalogGeneration;
+    return (catalog) =>
+      (this.addedCatalogGenerations.get(catalog.catalogId) ?? 0) <= created;
   }
 
   /** Read-only view of all live surfaces. */
@@ -630,13 +629,14 @@ export class MessageProcessor {
       defaultCatalogId: options.defaultCatalogId,
       sendDataModel: options.sendDataModel === true,
       metadata: options.metadata,
+      seesCatalog: this.catalogsSeenFromNow(),
       dataModel: new DataModel(options.data ?? {}),
       components: new Map(),
       pendingComponents: new Map(),
       topologyIndex: new SurfaceTopologyIndex(),
       onForwardError: this.onError,
     });
-    this.registerSurface(surface);
+    this.surfaceMap.set(surface.id, surface);
     this.notifySurfaceCreated(surface);
     return surface;
   }
@@ -984,6 +984,7 @@ export class MessageProcessor {
       defaultCatalogId,
       sendDataModel: body["sendDataModel"] === true,
       metadata,
+      seesCatalog: this.catalogsSeenFromNow(),
       dataModel,
       components,
       pendingComponents,
@@ -994,7 +995,7 @@ export class MessageProcessor {
       surface.upsertComponents(initialModels);
     }
 
-    this.registerSurface(surface);
+    this.surfaceMap.set(surface.id, surface);
     this.notifySurfaceCreated(surface);
   }
 
