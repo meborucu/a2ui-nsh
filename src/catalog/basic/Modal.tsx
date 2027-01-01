@@ -4,7 +4,8 @@
  * Mounts only its `trigger` initially; activating the trigger opens an `nsh/base`
  * `<Dialog>` containing `content` with a backdrop, Escape dismissal, an accessible
  * Close button, keyboard focus containment, and focus return on close. Content taller
- * than the window scrolls under the Close button.
+ * than the window scrolls under the Close button. The bound is `max-h-screen`: on
+ * `nsh` 0.12.0 `max-h-full` no longer limits the dialog (0.11.1 did; 2027-01-02).
  *
  * Measured on `nsh 0.10.0` (2026-12-17): presses reach only the innermost
  * pressable view (headless, a press on a `<View onPress>` or `nsh/base`
@@ -188,7 +189,7 @@ export function BasicModal(props: A2uiComponentProps): JSX.Element {
             restoreTriggerFocus();
           }
         }}
-        class="m-auto max-h-full w-full max-w-md gap-3 rounded-(--radius) border border-border bg-card p-5"
+        class="m-auto max-h-screen w-full max-w-md gap-3 rounded-(--radius) border border-border bg-card p-5"
       >
         <ModalTriggerContext.Provider value={undefined}>
           <View class="flex-row justify-end">
