@@ -171,6 +171,7 @@ export function createXlargeChart(
           tones: unwrapBinding(tonesProp()),
         },
         options.translate,
+        options.localInstant,
       ),
     );
     const title = computed(() => {

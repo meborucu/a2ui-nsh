@@ -548,3 +548,21 @@ describe("xlarge catalog Table", () => {
     ]);
   });
 });
+
+test("a long table cell takes one line at 320 points even with large text", async () => {
+  const email = "accounts-payable.department@cobaltharbor.example";
+  for (const fontScale of [1, 2]) {
+    const app = await open(HARNESS, {
+      width: 320,
+      fontScale,
+      ...harnessOptions(surfaceMessages("list", [
+        { id: "root", component: "Table", rows: { "@path": "/rows" }, rowAction: "open",
+          columns: [{ field: "email", label: "Email", grow: true }] },
+      ], { rows: [{ id: "a", email }, { id: "b", email: "short" }] })),
+    });
+    const cell = "id:list:root:cell:id:";
+    expect(app.layout(cell + "a:email")!.height).toBe(app.layout(cell + "b:email")!.height);
+    expect(app.layout(cell + "a:email")!.clipped).toBe(false);
+    expect(app.accessibility("id:list:root:row:id:a")?.name).toBe(email);
+  }
+});

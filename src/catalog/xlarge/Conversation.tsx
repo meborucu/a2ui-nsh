@@ -65,7 +65,7 @@ export function createXlargeConversation(
     const calledProp = props.bridge.prop("called");
     const screenProp = props.bridge.prop("screen");
 
-    const messages = computed(() => conversationMessages(unwrapBinding(rowsProp())));
+    const messages = computed(() => conversationMessages(unwrapBinding(rowsProp()), options.localInstant));
     const around = computed(() => conversationAround(unwrapBinding(aroundProp())));
     const kind = computed(() => unwrapOptionalString(kindProp()) ?? "");
     const screen = computed(() => unwrapOptionalString(screenProp()) ?? "");

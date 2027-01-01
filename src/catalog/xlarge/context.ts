@@ -7,6 +7,7 @@
  * written into the surface data model.
  */
 
+import { workspaceClock, type LocalInstant } from "./time_zone";
 import { context, platform, signal, type Signal } from "nsh";
 import type { TimerSeam } from "../../core/rpc";
 import { unwrapBinding } from "../../renderer/A2uiSurface";
@@ -182,6 +183,8 @@ export type ScanCode = (request: ScanRequest) => Promise<string | null>;
 export interface XlargeRendererOptions {
   /** Turns xlarge's i18n codes into words. Default: shows the code. */
   readonly translate?: Translate;
+  /** IANA zone for displaying instants. List supported zones in the host's nsh.json timeZones. */
+  readonly timeZone?: string;
   /** The message under an empty required field. Default: `"Required"`. */
   readonly requiredMessage?: string;
   /** What an empty table says. Default: `"No rows"`. */
@@ -360,6 +363,7 @@ const MONTHS = [
 /** `XlargeRendererOptions` with every default filled in. */
 export interface ResolvedXlargeOptions {
   readonly translate: Translate;
+  readonly localInstant?: LocalInstant;
   readonly requiredMessage: string;
   readonly emptyMessage: string;
   readonly searchPlaceholder: string;
@@ -420,6 +424,7 @@ export function resolveXlargeOptions(
 ): ResolvedXlargeOptions {
   return {
     translate: options.translate ?? SHOW_CODES,
+    localInstant: workspaceClock(options.timeZone),
     requiredMessage: options.requiredMessage ?? "Required",
     emptyMessage: options.emptyMessage ?? "No rows",
     searchPlaceholder: options.searchPlaceholder ?? "Search",

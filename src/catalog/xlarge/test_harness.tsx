@@ -4,6 +4,7 @@
  * `host.params`:
  * - `catalog`: xlarge's A2UI 1.0 catalog definition (`tech.yerly.xlarge/v1`);
  * - `messages`: the A2UI messages to process at startup;
+ * - `timeZone`: optional workspace IANA zone;
  * - `translations`: optional i18n code → words map (missing codes show as-is);
  * - `strictMode`: optional, validates every message strictly;
  * - `skipValidation`: optional, skips schema validation (for a renderer tested
@@ -200,6 +201,7 @@ function XlargeHarnessApp(): JSX.Element {
         : undefined,
     newIdempotencyKey,
     previewPauseMs: typeof params["previewPauseMs"] === "number" ? params["previewPauseMs"] : undefined,
+    timeZone: typeof params["timeZone"] === "string" ? params["timeZone"] : undefined,
     translate: (code) => translations[code] ?? code,
     toastMs: typeof params["toastMs"] === "number" ? params["toastMs"] : undefined,
     timers,

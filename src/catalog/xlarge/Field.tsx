@@ -144,7 +144,7 @@ export function createXlargeField(
       const params = actionContext(labelParamsProp(), (path) =>
         props.store.dataSignal(path, props.node.dataPath)(),
       );
-      return messageText(code, params, options.translate);
+      return messageText(code, params, options.translate, options.localInstant);
     });
     const article = computed(() => asGivenText(articleProp()) ?? "");
     const bare = computed(() => bareProp() === true);
@@ -456,7 +456,7 @@ export function createXlargeField(
       draftingBusy.set(false);
       const outcome = draftOutcome(rawAnswer(), true);
       if (outcome !== undefined && outcome.kind === "refusal") {
-        showDraftStatus(messageText(outcome.code, outcome.params, options.translate));
+        showDraftStatus(messageText(outcome.code, outcome.params, options.translate, options.localInstant));
       }
     };
 
@@ -477,7 +477,7 @@ export function createXlargeField(
         showDraftStatus(options.translate("agents.drafted"));
         return;
       }
-      showDraftStatus(messageText(outcome.code, outcome.params, options.translate));
+      showDraftStatus(messageText(outcome.code, outcome.params, options.translate, options.localInstant));
     });
 
     const draftStatusA11y = computed(() => ({ live: "polite" as const }));
@@ -689,7 +689,7 @@ export function createXlargeField(
 
     // A date is held as `YYYY-MM-DD`; anything else the picker cannot show.
     const datePart = computed(() => {
-      const text = asText(current());
+      const text = options.localInstant?.(current()) ?? asText(current());
       return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null;
     });
     const dateOpen = signal(false);
@@ -928,7 +928,9 @@ export function createXlargeField(
           <View class="gap-1">
             <Input
               testID={props.testId}
-              value={asText(current())}
+              value={control() === "datetime"
+                ? options.localInstant?.(current())?.replace(" ", "T") ?? asText(current())
+                : asText(current())}
               placeholder={
                 example() ?? (control() === "datetime" ? "YYYY-MM-DDTHH:MM" : undefined)
               }

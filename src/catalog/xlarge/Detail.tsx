@@ -143,6 +143,7 @@ export function createXlargeDetail(
         unwrapBinding(skipEmptyProp()) === true,
         options.translate,
         update() !== undefined,
+        options.localInstant,
       ),
     );
 
@@ -270,12 +271,8 @@ export function createXlargeDetail(
                     else={
                       <Text
                         testID={`${props.testId}:value:${entry().field}`}
-                        class="min-w-0 flex-1 text-sm text-foreground"
-                        style={{
-                          numberOfLines: 1,
-                          textOverflow: "ellipsis",
-                          ...toneStyle(entry().tone),
-                        }}
+                        class="min-w-0 basis-40 grow shrink text-sm text-foreground"
+                        style={toneStyle(entry().tone)}
                       >
                         {entry().text === "" ? "—" : entry().text}
                       </Text>
@@ -287,23 +284,19 @@ export function createXlargeDetail(
                         <Button
                           testID={`${props.testId}:value:${entry().field}`}
                           accessibilityLabel={`${entry().label}: ${entry().text}`}
-                          class="min-h-[44px] min-w-0 flex-1 flex-row items-center rounded-(--radius) px-2 hover:bg-muted focus-visible:outline-2"
+                          class="min-h-[44px] min-w-0 basis-40 grow shrink flex-row items-center rounded-(--radius) px-2 hover:bg-muted focus-visible:outline-2"
                           onPress={() => begin(entry())}
                         >
                           <Text
-                            class="text-sm text-foreground"
-                            style={{
-                              numberOfLines: 1,
-                              textOverflow: "ellipsis",
-                              ...toneStyle(entry().tone),
-                            }}
+                            class="min-w-0 flex-1 text-sm text-foreground"
+                            style={toneStyle(entry().tone)}
                           >
                             {entry().text === "" ? "—" : entry().text}
                           </Text>
                         </Button>
                       }
                     >
-                      <View class="min-w-0 flex-1 gap-2">
+                      <View class="min-w-0 basis-40 grow shrink gap-2">
                         <FormDraftContext.Provider value={open()?.draft}>
                           <FieldView
                             node={props.node}
