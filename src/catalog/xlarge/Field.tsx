@@ -42,7 +42,10 @@ import { useLiveRegionAnnouncement } from "../../renderer/accessibility";
 import {
   FormDraftContext,
   createFormDraft,
+  isNumberInput,
   readGuard,
+  type NumberEdit,
+  type NumberInput,
   type ResolvedXlargeOptions,
 } from "./context";
 import { BUTTON_CLASS, BUTTON_TEXT_CLASS, sendXlargeAction } from "./ask";
@@ -52,6 +55,7 @@ import {
   splitLinkedSentence,
 } from "./field_links";
 import { draftAsk, draftOutcome } from "./field_draft";
+import { FieldError } from "./FieldError";
 import { FieldHtml } from "./FieldHtml";
 import { FieldMark } from "./FieldMark";
 import { FieldScan } from "./FieldScan";
@@ -140,7 +144,7 @@ export function createXlargeField(
       const params = actionContext(labelParamsProp(), (path) =>
         props.store.dataSignal(path, props.node.dataPath)(),
       );
-      return messageText(code, params, options.translate);
+      return messageText(code, params, options.translate, options.localInstant);
     });
     const article = computed(() => asGivenText(articleProp()) ?? "");
     const bare = computed(() => bareProp() === true);
@@ -169,7 +173,7 @@ export function createXlargeField(
     const fallback = computed(() => unwrapBinding(defaultProp()));
     const current = computed<unknown>(() => {
       const typed = draft.values()[name()];
-      return isBlank(typed) ? fallback() : typed;
+      return isBlank(typed) && !draft.numbers.has(name()) ? fallback() : typed;
     });
     const htmlCurrent = computed<unknown>(() => {
       const typed = draft.values()[name()];
@@ -181,23 +185,7 @@ export function createXlargeField(
       if (shown()) {
         return;
       }
-      const field = name();
-      draft.values.update((prev) => {
-        if (!(field in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-      draft.errors.update((prev) => {
-        if (!(field in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
+      draft.remove(name());
     });
 
     const accept = computed(() => asGivenText(acceptProp()));
@@ -216,26 +204,6 @@ export function createXlargeField(
         : undefined;
     });
 
-    /** Clears one field from the draft before a new pick replaces it. */
-    const clearDraftField = (field: string): void => {
-      draft.values.update((prev) => {
-        if (!(field in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-      draft.errors.update((prev) => {
-        if (!(field in prev)) {
-          return prev;
-        }
-        const next = { ...prev };
-        delete next[field];
-        return next;
-      });
-    };
-
     const pickFile = (): void => {
       if (upload === undefined || sendingFile()) {
         return;
@@ -243,7 +211,7 @@ export function createXlargeField(
       const field = name();
       // The bytes go up now, not at submit; a new pick clears the earlier
       // attachment id before its own upload answers.
-      clearDraftField(field);
+      draft.remove(field);
       pickedFile.set(null);
       sendingFile.set(true);
       const request: { accept?: string; retention?: string } = {};
@@ -383,8 +351,49 @@ export function createXlargeField(
       suggestions.set(suggestionItems(answer));
     });
 
+    // The node outlives its box when a wizard changes pages.
+    const trackNumber = (field: string, input: NumberInput, edit: NumberEdit) => {
+      const node = props.node;
+      if (node.type !== "Field") return { edit, node, input }; // Detail owns its record.
+      const initial = fallback();
+      const remove = () => draft.remove(field);
+      const stop = node.onPropsChange((next) => {
+        if (
+          next["field"] !== field ||
+          next["input"] !== input ||
+          unwrapBinding(next["default"]) !== initial ||
+          !guardShown(readGuard(next["when"]), undefined)
+        ) {
+          remove();
+        }
+      });
+      const detach = node.onDestroyed(remove);
+      return {
+        edit,
+        node,
+        input,
+        dispose() {
+          stop();
+          detach();
+        },
+      };
+    };
+
+    const enterText = (value: string): void => {
+      const field = name();
+      const input = inputProp();
+      const before = draft.numbers.get(field);
+      const number = options.numberEdit && isNumberInput(input)
+        ? before?.node === props.node && before.input === input
+          ? before
+          : trackNumber(field, input, options.numberEdit(input))
+        : undefined;
+      number?.edit.change(value);
+      draft.set(field, value, number);
+    };
+
     const changeText = (value: string): void => {
-      draft.set(name(), value);
+      enterText(value);
       cancelSuggestionWait();
       suggestions.set([]);
       const action = suggestAction();
@@ -447,7 +456,7 @@ export function createXlargeField(
       draftingBusy.set(false);
       const outcome = draftOutcome(rawAnswer(), true);
       if (outcome !== undefined && outcome.kind === "refusal") {
-        showDraftStatus(messageText(outcome.code, outcome.params, options.translate));
+        showDraftStatus(messageText(outcome.code, outcome.params, options.translate, options.localInstant));
       }
     };
 
@@ -468,7 +477,7 @@ export function createXlargeField(
         showDraftStatus(options.translate("agents.drafted"));
         return;
       }
-      showDraftStatus(messageText(outcome.code, outcome.params, options.translate));
+      showDraftStatus(messageText(outcome.code, outcome.params, options.translate, options.localInstant));
     });
 
     const draftStatusA11y = computed(() => ({ live: "polite" as const }));
@@ -680,7 +689,7 @@ export function createXlargeField(
 
     // A date is held as `YYYY-MM-DD`; anything else the picker cannot show.
     const datePart = computed(() => {
-      const text = asText(current());
+      const text = options.localInstant?.(current()) ?? asText(current());
       return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(0, 10) : null;
     });
     const dateOpen = signal(false);
@@ -919,7 +928,9 @@ export function createXlargeField(
           <View class="gap-1">
             <Input
               testID={props.testId}
-              value={asText(current())}
+              value={control() === "datetime"
+                ? options.localInstant?.(current())?.replace(" ", "T") ?? asText(current())
+                : asText(current())}
               placeholder={
                 example() ?? (control() === "datetime" ? "YYYY-MM-DDTHH:MM" : undefined)
               }
@@ -993,18 +1004,16 @@ export function createXlargeField(
             testId={`${props.testId}:scan`}
             scan={options.scan}
             translate={options.translate}
-            onFill={(code) => draft.set(name(), code)}
+            onFill={enterText}
           />
         </If>
 
         <If when={error() !== undefined}>
-          <Text
-            testID={`${props.testId}:error`}
-            role="alert"
-            class="text-xs text-destructive"
-          >
-            {error() ?? ""}
-          </Text>
+          <FieldError
+            testId={`${props.testId}:error`}
+            message={error() ?? ""}
+            announce={draft.numbers.has(name()) ? options.announce : undefined}
+          />
         </If>
       </View>
       </If>

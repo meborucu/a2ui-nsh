@@ -229,7 +229,7 @@ export function createXlargeTable(
       const text =
         column.format === "range"
           ? formatRange(value, column.until !== undefined ? row[column.until] : undefined)
-          : formatCell(value, column, options.translate);
+          : formatCell(value, column, options.translate, options.localInstant);
       const shown = appendUnit(
         text,
         column.unitField !== undefined ? row[column.unitField] : undefined,
@@ -239,7 +239,7 @@ export function createXlargeTable(
         text: shown,
         below:
           column.below !== undefined
-            ? formatCell(row[column.below], {}, options.translate)
+            ? formatCell(row[column.below], {}, options.translate, options.localInstant)
             : "",
         ...(tone !== undefined ? { tone } : {}),
       };
@@ -308,7 +308,7 @@ export function createXlargeTable(
         >
           <TableHeader class="border-b border-border bg-muted">
             <TableRow>
-              <View class="flex-row">
+              <View class="w-full flex-row">
                 <Each of={columns()} key={(column) => column.field}>
                   {(column) => (
                     <TableHead class={cellClass(column().grow)}>
@@ -327,7 +327,7 @@ export function createXlargeTable(
                 <TableRow class={`border-b border-border ${rowAction() !== undefined ? "hover:bg-muted" : ""}`}>
                   <View
                     testID={`${props.testId}:row:${entry().key}`}
-                    class="flex-row"
+                    class="w-full flex-row"
                     role={rowAction() !== undefined ? "button" : undefined}
                     accessibilityLabel={rowLabel(entry().row)}
                     onPress={rowAction() !== undefined ? () => openRow(entry().row) : undefined}
@@ -340,7 +340,7 @@ export function createXlargeTable(
                             <View class="gap-1">
                               <Text
                                 testID={props.testId + ":cell:" + entry().key + ":" + column().field}
-                                class="text-sm text-foreground"
+                                class="line-clamp-1 text-sm text-foreground"
                                 style={cellStyle(cell.tone)}
                               >
                                 {cell.text}
@@ -348,7 +348,7 @@ export function createXlargeTable(
                               <If when={cell.below !== ""}>
                                 <Text
                                   testID={props.testId + ":below:" + entry().key + ":" + column().field}
-                                  class="text-xs text-muted-foreground"
+                                  class="line-clamp-1 text-xs text-muted-foreground"
                                 >
                                   {cell.below}
                                 </Text>

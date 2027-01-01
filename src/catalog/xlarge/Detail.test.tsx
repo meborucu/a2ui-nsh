@@ -149,32 +149,42 @@ describe("xlarge catalog Detail", () => {
     expect(app.texts()).toEqual(["name", "Acme", "city", "Izmir"]);
   });
 
-  test("a long value stays on one line with an ellipsis", async () => {
-    const app = await open(
-      HARNESS,
-      harnessOptions(
-        surfaceMessages(
-          "s_detail_long",
-          [
-            {
-              id: "root",
-              component: "Detail",
-              record: { "@path": "/customer" },
-              rows: [{ field: "email", label: "crm.field.email" }],
-            },
-          ],
-          { customer: { email: "accounts-payable.department@cobaltharbor.example" } },
-        ),
-        WORDS,
-      ),
-    );
-    const value = app.layout("id:s_detail_long:root:value:email");
-    expect(value).not.toBeNull();
-    if (value !== null) {
-      expect(value.height).toBeLessThan(30);
-    }
-    expect(app.texts()).toContain("accounts-payable.department@cobaltharbor.example");
-  });
+  for (const fontScale of [1, 2]) {
+    test(`long values wrap at 320 points with font scale ${fontScale}, including the edit button`, async () => {
+      const email = "accounts-payable.department@cobaltharbor.example";
+      const app = await open(HARNESS, {
+        width: 320,
+        fontScale,
+        ...harnessOptions(surfaceMessages("record", [
+          { id: "root", component: "Detail", record: { "@path": "/customer" }, update: "save",
+            rows: [
+              { field: "email", label: "crm.field.email" },
+              { field: "other", label: "Other", edit: { input: "email" } },
+              "city",
+            ] },
+        ], { customer: { id: "1", email, other: email, city: "Izmir" } }), WORDS),
+      });
+      const root = "id:record:root";
+      const line = app.layout(`${root}:value:city`)!;
+      for (const field of ["email", "other"]) {
+        const value = app.layout(`${root}:value:${field}`)!;
+        const row = app.layout(`${root}:row:${field}`)!;
+        expect(value.height).toBeGreaterThan(line.height);
+        if (field === "other" && fontScale === 2) {
+          // A one-line button would still be 44 points tall.
+          expect(value.height).toBeGreaterThan(44);
+        }
+        expect(value.width).toBe(row.width);
+        expect(value.x + value.width).toBeLessThanOrEqual(320);
+        expect(value.y + value.height).toBeLessThanOrEqual(row.y + row.height);
+        expect(value.clipped).toBe(false);
+      }
+      expect(app.texts().filter((text) => text === email)).toHaveLength(2);
+      expect(app.accessibility(`${root}:value:other`)?.name).toBe(`Other: ${email}`);
+      await app.press(`${root}:value:other`);
+      expect(app.value(`${root}:edit:other`)).toBe(email);
+    });
+  }
 
   test("`when` and `unless` follow their paths while an unguarded detail stays drawn", async () => {
     const app = await open(

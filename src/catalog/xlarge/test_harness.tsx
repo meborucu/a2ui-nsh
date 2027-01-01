@@ -4,6 +4,7 @@
  * `host.params`:
  * - `catalog`: xlarge's A2UI 1.0 catalog definition (`tech.yerly.xlarge/v1`);
  * - `messages`: the A2UI messages to process at startup;
+ * - `timeZone`: optional workspace IANA zone;
  * - `translations`: optional i18n code → words map (missing codes show as-is);
  * - `strictMode`: optional, validates every message strictly;
  * - `skipValidation`: optional, skips schema validation (for a renderer tested
@@ -25,6 +26,7 @@
  *   waits; `a2ui.scanAnswer` with `{ value: "code" }` fills the draft,
  *   `{ value: null }` cancels, and `{ fails: true }` rejects (the `scan`
  *   renderer option);
+ * - `numberEdit`: optional, maps typed text to a value or error.
  * - `againstBeforeLabel`: optional, the words after a `Metric`'s change;
  * - `openArticle`: optional, a `Field` article panel More button posts
  *   `a2ui.openArticle` with `{ id }` (the `openArticle` renderer option);
@@ -184,6 +186,7 @@ function XlargeHarnessApp(): JSX.Element {
     host.on("a2ui.advance", (payload) => timers.advance(typeof payload === "number" ? payload : 0));
   }
 
+  const numbers = asRecord(params["numberEdit"]);
   const registry = createBasicCatalogRegistry();
   registerXlargeCatalogComponents(registry, {
     answer: () => answer(),
@@ -198,6 +201,7 @@ function XlargeHarnessApp(): JSX.Element {
         : undefined,
     newIdempotencyKey,
     previewPauseMs: typeof params["previewPauseMs"] === "number" ? params["previewPauseMs"] : undefined,
+    timeZone: typeof params["timeZone"] === "string" ? params["timeZone"] : undefined,
     translate: (code) => translations[code] ?? code,
     toastMs: typeof params["toastMs"] === "number" ? params["toastMs"] : undefined,
     timers,
@@ -230,6 +234,23 @@ function XlargeHarnessApp(): JSX.Element {
             });
           }
         : undefined,
+    numberEdit: numbers === null ? undefined : (input) => {
+      safePost("a2ui.numberEdit", { input });
+      let text = "";
+      return {
+        change(value) {
+          text = value;
+          safePost("a2ui.numberEdit", { change: text });
+        },
+        read() {
+          safePost("a2ui.numberEdit", { read: text });
+          const result = asRecord(numbers[text]);
+          if (typeof result?.["error"] === "string") return { error: result["error"] };
+          const value = result?.["value"];
+          return { value: typeof value === "string" || value === null ? value : text };
+        },
+      };
+    },
     againstBeforeLabel:
       typeof params["againstBeforeLabel"] === "string" ? params["againstBeforeLabel"] : undefined,
     announce: (message) => safePost("a2ui.announce", { message }),
