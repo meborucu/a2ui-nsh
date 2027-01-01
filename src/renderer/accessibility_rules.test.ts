@@ -101,6 +101,7 @@ describe("renderer accessibility rules", () => {
     expect(mapAccessibilityRole("button")).toBe("button");
     expect(mapAccessibilityRole("region")).toBe("region");
     expect(mapAccessibilityRole("tabpanel")).toBe("tabpanel");
+    expect(mapAccessibilityRole("splitter")).toBe("splitter");
     expect(mapAccessibilityRole("not-a-role")).toBeUndefined();
     expect(mapAccessibilityRole("BUTTON")).toBeUndefined();
     expect(mapAccessibilityRole(undefined)).toBeUndefined();

@@ -96,6 +96,7 @@ export function matrixGrid(answer: unknown): MatrixGrid | undefined {
 export function matrixCells(
   grid: MatrixGrid | undefined,
   quantities: MatrixQuantities,
+  read?: (row: MatrixAxisValue, column: MatrixAxisValue, value: unknown) => unknown,
 ): readonly MatrixCell[] {
   if (grid === undefined) {
     return [];
@@ -107,7 +108,8 @@ export function matrixCells(
       continue;
     }
     for (const column of grid.columns.values) {
-      const qty = text(rowValues[column.id]).trim();
+      const value = rowValues[column.id];
+      const qty = text(read ? read(row, column, value) : value).trim();
       if (qty === "" || qty === "0") {
         continue;
       }
