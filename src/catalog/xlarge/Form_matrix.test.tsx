@@ -7,6 +7,7 @@ import { describe, expect, open, test } from "nsh/test";
 import fixture from "../../../tests/fixtures/xlarge/form-matrix-synthetic.json";
 import {
   HARNESS,
+  announced,
   harnessOptions,
   reportedErrors,
   sentActions,
@@ -115,6 +116,45 @@ describe("xlarge catalog Form matrix", () => {
         },
       },
     ]);
+  });
+
+  test("numberEdit checks each cell and names both labels under the grid", async () => {
+    const app = await matrixApp({
+      numberEdit: { "1.500": { error: "Which amount?" }, "2,5": { value: "2.5" }, "": { value: null } },
+    });
+    await showGrid(app);
+    await app.type(cell("s", "red"), "2,5");
+    await app.type(cell("m", "blue"), "1.500");
+    await app.press(SUBMIT);
+    await app.press(SUBMIT);
+    expect(sentActions(app).length).toBe(1);
+    expect(app.texts()).toContain("Medium Blue: Which amount?");
+    expect(announced(app)).toEqual(["Medium Blue: Which amount?"]);
+    expect(app.value(cell("s", "red"))).toBe("2,5");
+    await app.clear(cell("m", "blue"));
+    expect(app.texts()).not.toContain("Medium Blue: Which amount?");
+    await app.press(SUBMIT);
+    expect(sentActions(app)[1]?.context).toEqual({
+      product: "P-1", cells: [{ values: ["s", "red"], qty: "2.5" }],
+    });
+    const calls = app.host.posts().filter((post) => post.name === "a2ui.numberEdit");
+    const inputs = calls.map((post) => (post.data as { input?: string }).input);
+    expect(inputs.filter(Boolean)).toEqual(["decimal", "decimal"]);
+  });
+
+  test("switching products drops cell edits and errors", async () => {
+    const app = await matrixApp({ numberEdit: { "1.500": { error: "Check" } } });
+    await showGrid(app);
+    await app.type(cell("s", "red"), "1.500");
+    await app.press(SUBMIT);
+    expect(app.texts()).toContain("Small Red: Check");
+    await app.clear(PRODUCT);
+    await app.type(PRODUCT, "P-2");
+    await app.host.send("a2ui.advance", 300);
+    await app.host.send("a2ui.answer", ANSWER);
+    expect(app.texts()).not.toContain("Small Red: Check");
+    await app.press(SUBMIT);
+    expect(sentActions(app)[2]?.context).toEqual({ product: "P-2", cells: [] });
   });
 
   test("a product change clears the grid and the typed quantities", async () => {

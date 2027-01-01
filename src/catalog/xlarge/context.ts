@@ -11,11 +11,37 @@ import { context, platform, signal, type Signal } from "nsh";
 import type { TimerSeam } from "../../core/rpc";
 import { unwrapBinding } from "../../renderer/A2uiSurface";
 import { announce } from "../../renderer/accessibility";
-import { SHOW_CODES, type Guard, type PreviewBody, type Translate } from "./model";
+import {
+  SHOW_CODES,
+  missingRequired,
+  type FieldSpec,
+  type Guard,
+  type PreviewBody,
+  type Translate,
+} from "./model";
 
 /** A `when`/`unless` property as `guardShown` reads it: unset, or its bound value. */
 export function readGuard(raw: unknown): Guard {
   return raw === undefined ? undefined : { value: unwrapBinding(raw) };
+}
+
+export type NumberInput = "money" | "decimal" | "number";
+
+export interface NumberEdit {
+  change(text: string): void;
+  read(): { value: string | null } | { error: string };
+}
+
+interface NumberFieldEdit {
+  readonly edit: NumberEdit;
+  /** The box it was typed in: another of the same name starts its own. */
+  readonly node: object;
+  readonly input: NumberInput;
+  readonly dispose?: () => void;
+}
+
+export function isNumberInput(input: unknown): input is NumberInput {
+  return input === "money" || input === "decimal" || input === "number";
 }
 
 /** The draft a `Form` holds for the fields drawn inside it. */
@@ -26,8 +52,11 @@ export interface FormDraft {
   readonly errors: Signal<Readonly<Record<string, string>>>;
   /** The action the enclosing Form submits, when one is named. */
   readonly submit?: string;
-  /** Sets one field's value and clears its error. */
-  set(name: string, value: unknown): void;
+  /** Edits stay here while a wizard shows another page. */
+  readonly numbers: ReadonlyMap<string, NumberFieldEdit>;
+  /** Only typing and scanning pass an edit. Other writes replace it. */
+  set(name: string, value: unknown, number?: NumberFieldEdit): void;
+  remove(name: string): void;
   /** Empties the draft and its errors (after a successful send). */
   reset(): void;
 }
@@ -36,25 +65,73 @@ export interface FormDraft {
 export function createFormDraft(submit?: string): FormDraft {
   const values = signal<Readonly<Record<string, unknown>>>({});
   const errors = signal<Readonly<Record<string, string>>>({});
+  const numbers = new Map<string, NumberFieldEdit>();
+
+  function forget(name: string): void {
+    numbers.get(name)?.dispose?.();
+    numbers.delete(name);
+  }
+
+  function without<T>(prev: Readonly<Record<string, T>>, name: string) {
+    if (!(name in prev)) return prev;
+    const next = { ...prev };
+    delete next[name];
+    return next;
+  }
+
   return {
     values,
     errors,
+    numbers,
     ...(submit !== undefined ? { submit } : {}),
-    set(name, value) {
+    set(name, value, number) {
+      if (numbers.get(name) !== number) forget(name);
+      if (number !== undefined) numbers.set(name, number);
       values.update((prev) => ({ ...prev, [name]: value }));
       if (errors()[name] !== undefined) {
-        errors.update((prev) => {
-          const next = { ...prev };
-          delete next[name];
-          return next;
-        });
+        errors.update((prev) => without(prev, name));
       }
     },
+    remove(name) {
+      forget(name);
+      values.update((prev) => without(prev, name));
+      errors.update((prev) => without(prev, name));
+    },
     reset() {
+      for (const name of numbers.keys()) forget(name);
       values.set({});
       errors.set({});
     },
   };
+}
+
+/** Read once per check. An edited blank must not bring back the default. */
+export function checkFields(
+  draft: FormDraft,
+  fields: readonly FieldSpec[],
+  requiredMessage: string,
+) {
+  const values = { ...draft.values() };
+  const errors: Record<string, string> = Object.create(null);
+  const names = new Set(fields.map((field) => field.name));
+  for (const name of names) {
+    const number = draft.numbers.get(name);
+    if (number === undefined) continue;
+    const result = number.edit.read();
+    if ("error" in result) {
+      errors[name] = result.error;
+    } else {
+      values[name] = result.value;
+    }
+  }
+  const checked = fields.map((field) =>
+    draft.numbers.has(field.name) ? { ...field, fallback: undefined } : field,
+  );
+  for (const name of missingRequired(checked, values)) {
+    errors[name] ??= requiredMessage;
+  }
+  draft.errors.set(errors);
+  return Object.keys(errors).length === 0 ? { fields: checked, values } : undefined;
 }
 
 /** The draft of the nearest enclosing `Form`, if any. */
@@ -235,6 +312,12 @@ export interface XlargeRendererOptions {
    */
   readonly scan?: ScanCode;
   /**
+   * Starts on the first edit of a number field or decimal grid cell.
+   * The host receives each change and returns a value or a ready-to-show
+   * message on read. Without this option the renderer sends the typed text.
+   */
+  readonly numberEdit?: (input: NumberInput) => NumberEdit;
+  /**
    * Opens a link the host can resolve: an `otpauth:` link in the app that
    * holds it (a `QrCode` "open in app" button), or a linked phrase in a flag
    * `Field` label. A path that starts with `/` is passed exactly as the
@@ -309,6 +392,7 @@ export interface ResolvedXlargeOptions {
   readonly serverOrigin: string | undefined;
   readonly upload: UploadFile | undefined;
   readonly scan: ScanCode | undefined;
+  readonly numberEdit: XlargeRendererOptions["numberEdit"];
   readonly openUrl: ((url: string) => void) | undefined;
   readonly openArticle: ((id: string) => void) | undefined;
   readonly againstBeforeLabel: string;
@@ -376,6 +460,7 @@ export function resolveXlargeOptions(
     serverOrigin: options.serverOrigin,
     upload: options.upload,
     scan: options.scan,
+    numberEdit: options.numberEdit,
     openUrl: options.openUrl,
     openArticle: options.openArticle,
     againstBeforeLabel: options.againstBeforeLabel ?? "vs before",
