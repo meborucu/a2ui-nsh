@@ -52,7 +52,7 @@ export function createXlargeCalendar(
     const screenProp = props.bridge.prop("screen");
     const only = signal("");
 
-    const shown = computed(() => calendarMonth(unwrapBinding(monthProp()), only()));
+    const shown = computed(() => calendarMonth(unwrapBinding(monthProp()), only(), options.localInstant));
     const heading = computed(() => {
       const month = shown();
       return month !== undefined

@@ -43,7 +43,7 @@ export function createXlargeChequeLeaf(
     const statePrefixProp = props.bridge.prop("statePrefix");
 
     const leaves = computed(() =>
-      chequeLeafRows(unwrapBinding(rowsProp()), unwrapBinding(statePrefixProp()), options.translate),
+      chequeLeafRows(unwrapBinding(rowsProp()), unwrapBinding(statePrefixProp()), options.translate, options.localInstant),
     );
 
     return (

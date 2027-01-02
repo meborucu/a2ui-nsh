@@ -41,7 +41,7 @@ export interface ResolvedAccessibility {
   readonly hidden?: boolean;
 }
 
-/** Every role nsh 0.10.0 accepts in `ViewProps.role`. */
+/** Every role nsh 0.12.0 accepts in `ViewProps.role`. */
 const ACCESSIBILITY_ROLES: Record<AccessibilityRole, true> = {
   none: true,
   button: true,
@@ -67,6 +67,7 @@ const ACCESSIBILITY_ROLES: Record<AccessibilityRole, true> = {
   radiogroup: true,
   scrollbar: true,
   spinbutton: true,
+  splitter: true,
   switch: true,
   tab: true,
   tablist: true,

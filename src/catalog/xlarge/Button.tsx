@@ -65,7 +65,7 @@ export function createXlargeButton(
     const action = computed(() => unwrapOptionalString(actionProp()));
     const label = computed(() => {
       const code = unwrapOptionalString(labelProp());
-      return code !== undefined ? messageText(code, labelParamsProp(), options.translate) : "";
+      return code !== undefined ? messageText(code, labelParamsProp(), options.translate, options.localInstant) : "";
     });
     const iconPath = computed(() => {
       const name = unwrapOptionalString(iconProp());

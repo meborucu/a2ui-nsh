@@ -26,7 +26,7 @@ export function createXlargeToast(
 
     const message = computed(() => {
       const code = unwrapOptionalString(codeProp());
-      return code !== undefined ? messageText(code, paramsProp(), options.translate) : undefined;
+      return code !== undefined ? messageText(code, paramsProp(), options.translate, options.localInstant) : undefined;
     });
     // The message that has passed; it stays passed (shown once).
     const passed = signal<string | undefined>(undefined);
