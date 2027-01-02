@@ -122,6 +122,30 @@ describe("NodeResolver local evaluation failures", () => {
     expect(s.errors.length).toBe(1);
   });
 
+  test("a template that comes from the data is reported once, whatever it holds", () => {
+    const text = { "@call": "formatString", args: { value: { "@path": "/t" } } };
+    const s = open([{ id: "root", component: "Text", text }], { t: "${a b" });
+    s.set("/t", "${a bc");
+    s.set("/t", "${a bcd");
+    expect(s.errors.length).toBe(1);
+  });
+
+  test("rows that fail on different data share one report", () => {
+    const text = { "@call": "formatString", args: { value: { "@path": "t" } } };
+    const s = open(
+      [
+        {
+          id: "root",
+          component: "Column",
+          children: { componentId: "row", path: "/rows" },
+        },
+        { id: "row", component: "Text", text },
+      ],
+      { rows: [{ t: "${a b0}" }, { t: "${a b1}" }, { t: "${a b2}" }] },
+    );
+    expect(s.errors.length).toBe(1);
+  });
+
   test("two failures of one component are two reports", () => {
     const s = open([
       {

@@ -1253,8 +1253,9 @@ export class NodeResolver {
     const message = err instanceof Error ? err.message : String(err);
     const code =
       err instanceof A2uiCatalogError ? "CATALOG_ERROR" : "EXPRESSION_ERROR";
+    // Not by message: it can quote the data, and would differ in every list row.
     record.failures.set(
-      JSON.stringify([record.node.componentId, site, expression, code, message]),
+      JSON.stringify([record.node.componentId, site, expression, code]),
       { code, message },
     );
   }
