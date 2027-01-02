@@ -334,23 +334,24 @@ export function createXlargeTable(
                   >
                     <Each of={columns()} key={(column) => column.field}>
                       {(column) => {
-                        const cell = cellOf(entry().row, column());
+                        // Read each time: a row kept by its place or its id may hold new values.
+                        const cell = () => cellOf(entry().row, column());
                         return (
                           <TableCell class={cellClass(column().grow)}>
                             <View class="gap-1">
                               <Text
                                 testID={props.testId + ":cell:" + entry().key + ":" + column().field}
                                 class="line-clamp-1 text-sm text-foreground"
-                                style={cellStyle(cell.tone)}
+                                style={cellStyle(cell().tone)}
                               >
-                                {cell.text}
+                                {cell().text}
                               </Text>
-                              <If when={cell.below !== ""}>
+                              <If when={cell().below !== ""}>
                                 <Text
                                   testID={props.testId + ":below:" + entry().key + ":" + column().field}
                                   class="line-clamp-1 text-xs text-muted-foreground"
                                 >
-                                  {cell.below}
+                                  {cell().below}
                                 </Text>
                               </If>
                             </View>
