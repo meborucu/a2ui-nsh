@@ -7,6 +7,8 @@
  * part of the A2UI Basic Catalog. No `nsh`, DOM, or I/O imports.
  */
 
+import type { LocalInstant } from "./time_zone";
+
 /** The catalog ID xlarge names in `createSurface.catalogId`. */
 export const XLARGE_CATALOG_V1_ID = "tech.yerly.xlarge/v1" as const;
 
@@ -382,6 +384,7 @@ export function formatCell(
   value: unknown,
   column: Pick<TableColumn, "format" | "enumPrefix">,
   translate: Translate,
+  localInstant?: LocalInstant,
 ): string {
   if (value === null || value === undefined) {
     return "";
@@ -395,11 +398,11 @@ export function formatCell(
   }
   switch (column.format) {
     case "date":
-      return scalarText(value).slice(0, 10);
+      return (localInstant?.(value) ?? scalarText(value)).slice(0, 10);
     case "datetime":
-      return scalarText(value).slice(0, 16).replace("T", " ");
+      return localInstant?.(value) ?? scalarText(value).slice(0, 16).replace("T", " ");
     case "month_day":
-      return formatMonthDay(value);
+      return formatMonthDay(localInstant?.(value) ?? value);
     case "money":
     case "decimal":
       return formatAmount(value);
@@ -413,6 +416,8 @@ export function formatCell(
       return Array.isArray(value) ? value.map(scalarText).join(", ") : scalarText(value);
     case "range":
       return formatRange(value, undefined);
+    case undefined:
+      return localInstant?.(value) ?? scalarText(value);
     default:
       return scalarText(value);
   }
@@ -594,12 +599,13 @@ export function metricAccent(accent: unknown): TextTone {
 export function fillParams(
   template: string,
   params: Readonly<Record<string, unknown>> | undefined,
+  localInstant?: LocalInstant,
 ): string {
   if (params === undefined) {
     return template;
   }
   return template.replace(/\{([A-Za-z0-9_.-]+)\}/g, (whole, key: string) =>
-    Object.prototype.hasOwnProperty.call(params, key) ? scalarText(params[key]) : whole,
+    Object.prototype.hasOwnProperty.call(params, key) ? localInstant?.(params[key]) ?? scalarText(params[key]) : whole,
   );
 }
 
@@ -608,8 +614,9 @@ export function messageText(
   code: string,
   params: unknown,
   translate: Translate,
+  localInstant?: LocalInstant,
 ): string {
-  return fillParams(translate(code), isRecord(params) ? params : undefined);
+  return fillParams(translate(code), isRecord(params) ? params : undefined, localInstant);
 }
 
 /**
@@ -1322,6 +1329,7 @@ export function detailEntries(
   skipEmpty: boolean,
   translate: Translate,
   editable = false,
+  localInstant?: LocalInstant,
 ): readonly DetailEntry[] {
   const data = isRecord(record) ? record : {};
   const specs: { column: TableColumn; edit?: DetailEntry["edit"] }[] = [];
@@ -1358,7 +1366,7 @@ export function detailEntries(
   const out: DetailEntry[] = [];
   for (const { column, edit } of specs) {
     const text = appendUnit(
-      formatCell(data[column.field], column, translate),
+      formatCell(data[column.field], column, translate, localInstant),
       column.unitField !== undefined ? data[column.unitField] : undefined,
     );
     if (skipEmpty && edit === undefined && text.trim() === "") {
@@ -1543,11 +1551,11 @@ export interface ChequeLeafRow extends ChequeLeafStub {
   readonly stub: ChequeLeafStub | undefined;
 }
 
-function leafStub(raw: Record<string, unknown>): ChequeLeafStub {
+function leafStub(raw: Record<string, unknown>, localInstant?: LocalInstant): ChequeLeafStub {
   const amount = scalarText(raw["amount"]).trim();
   return {
     number: scalarText(raw["number"]),
-    date: scalarText(raw["date"]),
+    date: localInstant?.(raw["date"])?.slice(0, 10) ?? scalarText(raw["date"]),
     payee: scalarText(raw["payee"]),
     amount: amount === "" ? "" : formatAmount(amount),
     memo: scalarText(raw["memo"]),
@@ -1565,6 +1573,7 @@ export function chequeLeafRows(
   rows: unknown,
   statePrefix: unknown,
   translate: Translate,
+  localInstant?: LocalInstant,
 ): readonly ChequeLeafRow[] {
   const prefix = typeof statePrefix === "string" ? statePrefix : "";
   return tableRows(rows).map((row, index) => {
@@ -1573,7 +1582,7 @@ export function chequeLeafRows(
     const state = scalarText(row["state"]);
     const stub = row["stub"];
     return {
-      ...leafStub(row),
+      ...leafStub(row, localInstant),
       key:
         typeof id === "string" || typeof id === "number"
           ? `id:${id}`
@@ -1583,7 +1592,7 @@ export function chequeLeafRows(
       state,
       voidWord: state === "void" ? translate(`${prefix}${state}`) : "",
       amountWords: scalarText(row["amountWords"]),
-      stub: isRecord(stub) ? leafStub(stub) : undefined,
+      stub: isRecord(stub) ? leafStub(stub, localInstant) : undefined,
     };
   });
 }
@@ -2059,6 +2068,7 @@ export function chartPoints(
   data: unknown,
   format: ChartFormat,
   translate: Translate,
+  localInstant?: LocalInstant,
 ): readonly ChartPoint[] {
   const tones = isRecord(format.tones) ? format.tones : {};
   const column = {
@@ -2079,7 +2089,7 @@ export function chartPoints(
     const size = Number(raw);
     points.push({
       key: `at:${index}:${rawLabel}`,
-      label: rawLabel === "" ? "" : formatCell(rawLabel, column, translate),
+      label: rawLabel === "" ? "" : formatCell(rawLabel, column, translate, localInstant),
       raw,
       value: metricText(raw, shownAs),
       size: Number.isFinite(size) ? size : 0,
@@ -2217,12 +2227,12 @@ export function lastOfMonth(month: unknown): string {
 /**
  * The month a `Calendar.month` binding holds, as xlarge's `calendar.month`
  * answers it: `{ month, first, last, previous, next, items, sources,
- * missing }`, each item `{ id, day, time?, title, screen, tone?, module,
+ * missing }`, each item `{ id, day, start?, time?, title, screen, tone?, module,
  * label }`. Laid out in weeks Monday first from `first` to `last`, each day
  * with its items, only those of module `only` when it is not `""`.
  * `undefined` when there is no month to show.
  */
-export function calendarMonth(value: unknown, only = ""): CalendarMonth | undefined {
+export function calendarMonth(value: unknown, only = "", localInstant?: LocalInstant): CalendarMonth | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
@@ -2237,7 +2247,9 @@ export function calendarMonth(value: unknown, only = ""): CalendarMonth | undefi
   const items: CalendarItem[] = [];
   tableRows(value["items"]).forEach((row, index) => {
     const id = scalarText(row["id"]);
-    const day = scalarText(row["day"]);
+    const start = localInstant?.(row["start"]);
+    const day = start?.slice(0, 10) ?? scalarText(row["day"]);
+    if (start && (day < first[0] || day > last[0])) return;
     const module = scalarText(row["module"]);
     if (only !== "" && module !== only) {
       return;
@@ -2246,7 +2258,7 @@ export function calendarMonth(value: unknown, only = ""): CalendarMonth | undefi
       key: `${index}:${id}`,
       id,
       day,
-      time: scalarText(row["time"]),
+      time: start?.slice(11) ?? scalarText(row["time"]),
       title: scalarText(row["title"]),
       screen: scalarText(row["screen"]),
       tone: stateTone(row["tone"]) ?? "neutral",
@@ -2331,7 +2343,7 @@ export interface ConversationMessage {
  * `talk.on` answers them newest first, each `{ id, by: { id, name }?, text?,
  * takenBack, at, mine, reactions: [{ emoji, count }], myReaction: [emoji] }`.
  */
-export function conversationMessages(rows: unknown): readonly ConversationMessage[] {
+export function conversationMessages(rows: unknown, localInstant?: LocalInstant): readonly ConversationMessage[] {
   return tableRows(rows)
     .slice()
     .reverse()
@@ -2350,7 +2362,7 @@ export function conversationMessages(rows: unknown): readonly ConversationMessag
         id,
         by,
         text: scalarText(row["text"]),
-        at: formatCell(row["at"], { format: "datetime" }, SHOW_CODES),
+        at: formatCell(row["at"], { format: "datetime" }, SHOW_CODES, localInstant),
         mine: row["mine"] === true,
         takenBack: row["takenBack"] === true,
         reactions: offered.map((emoji) => ({ emoji, count: counts.get(emoji) ?? 0, mine: mine.has(emoji) })),

@@ -41,9 +41,10 @@ export function createXlargeText(
     const content = computed(() => {
       const code = unwrapOptionalString(codeProp());
       if (code !== undefined) {
-        return messageText(code, paramsProp(), options.translate);
+        return messageText(code, paramsProp(), options.translate, options.localInstant);
       }
-      return unwrapOptionalString(textProp()) ?? "";
+      const text = unwrapOptionalString(textProp()) ?? "";
+      return options.localInstant?.(text) ?? text;
     });
     const tone = computed(() => textTone(toneProp()));
 

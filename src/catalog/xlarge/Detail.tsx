@@ -22,7 +22,7 @@
  * `when` and `unless` (data bindings) hide it as `guardShown` says.
  */
 
-import { Text, View, computed, signal, type JSX, type Signal } from "nsh";
+import { Text, View, computed, effect, signal, type JSX, type Signal } from "nsh";
 import { Button } from "nsh/base";
 import {
   unwrapBinding,
@@ -34,7 +34,9 @@ import { BUTTON_CLASS, BUTTON_TEXT_CLASS, sendXlargeAction } from "./ask";
 import { toneColor } from "./Chart";
 import {
   FormDraftContext,
+  checkFields,
   createFormDraft,
+  isNumberInput,
   readGuard,
   type FormDraft,
   type ResolvedXlargeOptions,
@@ -45,7 +47,6 @@ import {
   detailEntries,
   fieldControl,
   guardShown,
-  missingRequired,
   sameValue,
   type DetailEntry,
 } from "./model";
@@ -114,6 +115,7 @@ function offersChoices(spec: Readonly<Record<string, unknown>>): boolean {
 /** The one Detail row being corrected, its local draft, and the Field it draws. */
 interface OpenEdit {
   readonly entry: DetailEntry;
+  readonly recordId: unknown;
   readonly draft: FormDraft;
   readonly spec: Readonly<Record<string, unknown>>;
   readonly bridge: A2uiComponentProps["bridge"];
@@ -141,6 +143,7 @@ export function createXlargeDetail(
         unwrapBinding(skipEmptyProp()) === true,
         options.translate,
         update() !== undefined,
+        options.localInstant,
       ),
     );
 
@@ -154,6 +157,21 @@ export function createXlargeDetail(
         ? (data as Record<string, unknown>)[entry.edit.field]
         : undefined;
     };
+
+    const recordId = () => {
+      const data = record();
+      return isRecord(data) ? data["id"] : undefined;
+    };
+
+    if (options.numberEdit) {
+      effect(() => {
+        const open = openEdit();
+        // The same record read again keeps what is typed, as it does without the option.
+        if (open && isNumberInput(open.spec["input"]) && recordId() !== open.recordId) {
+          openEdit.set(null);
+        }
+      });
+    }
 
     const begin = (entry: DetailEntry): void => {
       if (entry.edit === undefined) {
@@ -180,7 +198,7 @@ export function createXlargeDetail(
       }
       const draft = createFormDraft();
       draft.set(entry.edit.field, held(entry));
-      openEdit.set({ entry, draft, spec, bridge: fieldBridge(spec) });
+      openEdit.set({ entry, recordId: recordId(), draft, spec, bridge: fieldBridge(spec) });
     };
 
     const save = async (): Promise<void> => {
@@ -196,7 +214,8 @@ export function createXlargeDetail(
       }
       const name = open.entry.edit.field;
       const checks = open.spec["checks"];
-      const missing = missingRequired(
+      const checked = checkFields(
+        open.draft,
         [
           {
             name,
@@ -205,15 +224,11 @@ export function createXlargeDetail(
             flag: fieldControl(open.spec["input"]) === "flag",
           },
         ],
-        open.draft.values(),
+        options.requiredMessage,
       );
-      if (missing.length > 0) {
-        open.draft.errors.set({ [name]: options.requiredMessage });
-        return;
-      }
-      open.draft.errors.set({});
+      if (!checked) return;
       const submitted = open.draft.values();
-      const value = submitted[name];
+      const value = checked.values[name];
       if (sameValue(value, held(open.entry))) {
         openEdit.set(null);
         return;
@@ -256,12 +271,8 @@ export function createXlargeDetail(
                     else={
                       <Text
                         testID={`${props.testId}:value:${entry().field}`}
-                        class="min-w-0 flex-1 text-sm text-foreground"
-                        style={{
-                          numberOfLines: 1,
-                          textOverflow: "ellipsis",
-                          ...toneStyle(entry().tone),
-                        }}
+                        class="min-w-0 basis-40 grow shrink text-sm text-foreground"
+                        style={toneStyle(entry().tone)}
                       >
                         {entry().text === "" ? "—" : entry().text}
                       </Text>
@@ -273,23 +284,19 @@ export function createXlargeDetail(
                         <Button
                           testID={`${props.testId}:value:${entry().field}`}
                           accessibilityLabel={`${entry().label}: ${entry().text}`}
-                          class="min-h-[44px] min-w-0 flex-1 flex-row items-center rounded-(--radius) px-2 hover:bg-muted focus-visible:outline-2"
+                          class="min-h-[44px] min-w-0 basis-40 grow shrink flex-row items-center rounded-(--radius) px-2 hover:bg-muted focus-visible:outline-2"
                           onPress={() => begin(entry())}
                         >
                           <Text
-                            class="text-sm text-foreground"
-                            style={{
-                              numberOfLines: 1,
-                              textOverflow: "ellipsis",
-                              ...toneStyle(entry().tone),
-                            }}
+                            class="min-w-0 flex-1 text-sm text-foreground"
+                            style={toneStyle(entry().tone)}
                           >
                             {entry().text === "" ? "—" : entry().text}
                           </Text>
                         </Button>
                       }
                     >
-                      <View class="min-w-0 flex-1 gap-2">
+                      <View class="min-w-0 basis-40 grow shrink gap-2">
                         <FormDraftContext.Provider value={open()?.draft}>
                           <FieldView
                             node={props.node}

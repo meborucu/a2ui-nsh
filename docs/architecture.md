@@ -91,6 +91,56 @@ One TSX codebase renders across `nsh`'s headless engine, macOS AppKit (`--target
 - **Minimal `nsh` capabilities:** `nsh.json` and `examples/erp-customers/nsh.json` grant only `"capabilities": { "host": ["a2ui.*"] }`. `"audio": true` and `capabilities.network` remain opt-in (`src/renderer/media_test_harness/` isolates granted-media tests); unauthorized `fetch`, `fs`, `openUrl`, audio, and non-`a2ui.*` host messages fail closed with `ERR_ACCESS_DENIED` (verified by `src/renderer/sandbox.test.tsx`, `src/catalog/basic/AudioPlayer.test.tsx`, and `tests/conformance/c6_sandbox.suite.ts`), and `Video` / `AudioPlayer` render degraded status cards instead of crashing.
 - **QuickJS hardening:** Release bytecode builds (`just build`) run inside `nsh`'s hardened QuickJS VM (`eval`/`Function` disabled, frozen prototypes, 256 MB heap, 2 s per-call CPU budget, 200,000 node limit).
 
+## Workspace time in xlarge
+
+Pass the workspace's IANA name when registering the catalog.
+
+```ts
+registerXlargeCatalogComponents(registry, { translate, timeZone: "Europe/Istanbul" });
+```
+
+Include the zones the app supports in its own `nsh.json`, for example
+`"timeZones": ["Europe/Istanbul", "Europe/Berlin"]`. The root manifest
+includes both for the tests. On nsh 0.12.0, `Intl.DateTimeFormat` with
+`formatToParts` worked in the headless iOS, Android and macOS profiles and
+on the macOS TUI host. In the headless profiles the device zone (Istanbul)
+worked without a manifest entry. Berlin threw `RangeError` until listed.
+With the entry, Berlin went from 01:59 to 03:00 on March 29, 2026 and from
+02:59 to 02:00 on October 25. These were JavaScript probes, with no phone
+or simulator connected.
+
+Only a full date and time with `Z` or an offset identifies an instant.
+The renderer uses the local day for dates and month-day labels. It uses
+the local minute for times, including message parameters and individual
+help spans. Calendar items with a zoned `start` use its local day and time,
+otherwise they keep the supplied `day` and `time`. A missing or unavailable
+zone preserves the old display. Bindings, action contexts and untouched
+form values retain the server strings. An edit still sends the value typed.
+
+## nsh 0.12.0
+
+The [release notes](https://github.com/longbridge/nsh/releases/tag/v0.12.0)
+change resize handles to `splitter` (#9013). The renderer now accepts it in
+the exhaustive role map. No resize-handle selector needed changing.
+
+Checks on 0.12.0 (`7b4d3a7`, 2027-01-02) for changes that overlap the gaps below:
+
+- Layout and slot forwarding changed. Headless, a horizontal List still has
+  zero height without an explicit height, while Scroll fits the 40-point
+  cells. An inner button press still leaves the outer press handler silent.
+  Keep the Scroll and Modal trigger context (8).
+- The host accessibility probe still finds no direct description on Slider,
+  DatePicker or TimeField. Their described-by references work (1). The macOS
+  live-region fix (#8695) matches the existing platform policy. Screen reader
+  speech was not tested.
+- Picker restoration and hour stepping changed. The headless picker probes
+  still reject zone suffixes (9). Controlled Input now reapplies its value on
+  signal writes. The field and number-edit tests pass with synchronous drafts.
+- SVG sizing changed (#8859). On the macOS TUI host the SVG and PNG probe
+  reported 232×232 and 1×1 respectively. Neither reported a load headless.
+  Native media source support and web host restrictions do not change the
+  renderer's URL policy or address the web poster issues (13).
+
 ## Measured `nsh` Gaps & Mitigations
 
 **Re-measured on `nsh 0.11.1 (9b9260c)` beside 0.10.1 (b799cb0), 2026-12-26, on Linux x86_64** with small probe apps, headless and with `--target tui`, `web` (Chrome 159) and `linux`: items 4, 5, 6, 8, 10, 11, 13, 14, 15 and 16 say below what was measured. No open gap closed between the two versions; the startup warning (5, 10) was already gone on 0.10.1. Items 1 and 3, whose text below still names older versions, give the same result on 0.11.1: `Slider`, `DatePicker` and `TimeField` keep the description and the invalid state on the role-less outer box (accessibility tree and web DOM), and `app.accessibility()` has no live-region or hidden field. New since 0.11.0: `RadioGroup` takes `invalid` and puts it on every `Radio`, which this library does not use yet. For items 7 and 12 only the generated types were compared (no change). Not re-measured: 2 (what a screen reader says), 17, 18 (needs phones), the time bounds in 9, and packaging and the button label in 14. macOS and Windows were not available.
@@ -114,7 +164,7 @@ First measured on `nsh 0.6.1 (2f51d86)` (full references in [`specs/001-a2ui-nsh
 16. **`<Image>` and SVG data URIs — headless re-measured on 0.10.0; TUI and Web on 0.11.1.** xlarge `QrCode` draws its server SVG as a `data:image/svg+xml` URI. `tests/targets/svg.target.test.tsx` passes in `just test` on 0.10.0 (headless). Measured on 0.7.2 (2026-11-27): it logs `svg:loaded 232x232 | png:loaded 1x1` on both `--target tui` and `--target web` (on 0.6.1 TUI fired neither `onLoad` nor `onError`), and the same on 0.10.1 and 0.11.1 (2026-12-26). `QrCode` still falls back to its pure encoder on `onError` when `link` exists.
 17. **The outer `nsh test` VM is `Os::Web` without native `fs/promises` — closed.** Re-checked headless on 0.10.0 (2026-12-17): the outer test VM still reports `platform.os === "ios"`; on 0.7.2 its own `fs/promises` read a file `capabilities.fs.read` grants, as apps opened with `platform: "macos"`, `"ios"`, or `"linux"` do, while only an app opened with `platform: "web"` gets `ERR_FEATURE_UNAVAILABLE_ON_PLATFORM`. The conformance harness has no `platform: "macos"` bridge app (`tests/conformance/App.tsx` and its `conformance.*` host messages are removed): `ConformanceClient` (`tests/conformance/harness.ts`) reads the suites, lists `e2e/`, checks and rewrites the executed-case manifest with the test VM's own `fs/promises`, and takes `A2UI_CONFORMANCE_ROOT`, `A2UI_CONFORMANCE_MANIFEST`, and `PWD` from `process.env`. The runner `nsh.json` `just conformance` writes grants only `capabilities.fs.read` on the suite root and `target/`, `capabilities.fs.write` on `target/`, and those three `capabilities.process.env` names (an `fs` root must be a directory: a file path fails with `ENOTDIR`). `nsh test` and `nsh check` need an entry beside a directory of tests, so `tests/conformance/nsh.json` names `AdapterApp.tsx` as its `"entry"` and the runner gets an empty generated `App.tsx`. `just conformance` was not run on 0.10.0 here: the `google/A2UI` reference checkout is absent.
 
-18. **Phone safe area, keyboard taps, and long values — handled; not re-measured on 0.10.0.** The root view is not inset for the system UI automatically: `safeArea` is an accessor the app applies, and without it the nav drew under the notch (measured safe insets `62,34` on iOS and `51.8,24` on Android). `Scroll.keyboardShouldPersistTaps` defaults to `"never"`, so the first tap after typing only dismissed the software keyboard and a single Save tap sent no action; the two form Scrolls set `"handled"` (`examples/xl-phones/XlPhoneApp.tsx`, `examples/erp-customers/ErpCustomersApp.tsx`). Measured on `nsh 0.7.2 (0c29b5e)`, 2026-11-27, on an iPhone 17 Pro simulator (iOS 26.5) and a Pixel 8 Android 15 emulator: `examples/xl-phones/phone_walk.test.tsx` passes 3/3 on each target (touch navigation, keyboard typing, single save, and a touch scroll), and the screenshots are in `docs/assets/phones/`. In a2ui-nsh, xlarge `Detail` clamps a long value to one line with an ellipsis (`src/catalog/xlarge/Detail.tsx`, test in `Detail.test.tsx`). No phone target was run on 0.10.0.
+18. **Phone safe area, keyboard taps, and long values — handled; not re-measured on 0.10.0.** The root view is not inset for the system UI automatically: `safeArea` is an accessor the app applies, and without it the nav drew under the notch (measured safe insets `62,34` on iOS and `51.8,24` on Android). `Scroll.keyboardShouldPersistTaps` defaults to `"never"`, so the first tap after typing only dismissed the software keyboard and a single Save tap sent no action; the two form Scrolls set `"handled"` (`examples/xl-phones/XlPhoneApp.tsx`, `examples/erp-customers/ErpCustomersApp.tsx`). Measured on `nsh 0.7.2 (0c29b5e)`, 2026-11-27, on an iPhone 17 Pro simulator (iOS 26.5) and a Pixel 8 Android 15 emulator: `examples/xl-phones/phone_walk.test.tsx` passes 3/3 on each target (touch navigation, keyboard typing, single save, and a touch scroll), and the screenshots are in `docs/assets/phones/`. On 0.12.0 (2027-01-02) the xlarge `Detail` value wraps below its label when the two columns do not fit. At 320 points headless the billing address used 288 points of width and two lines (40 points), or three (120 points) at font scale 2. The editable button grew from 44 to 120 points. The same address in a table took one line at both scales. On TUI at 320 points the full address appeared across two lines in both record rows and ended in an ellipsis in the table. TUI uses a fixed cell grid. Phone screenshots above predate this change.
 
 ### New in `nsh 0.7.0`
 

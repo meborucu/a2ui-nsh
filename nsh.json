@@ -3,6 +3,7 @@
   "id": "dev.a2ui.nsh",
   "version": "0.1.0",
   "build": 1,
+  "timeZones": ["Europe/Istanbul", "Europe/Berlin"],
   "capabilities": {
     "host": ["a2ui.*"]
   },

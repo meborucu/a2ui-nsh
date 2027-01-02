@@ -15,6 +15,7 @@ import { Text, View, computed, effect, signal, type JSX } from "nsh";
 import { Button } from "nsh/base";
 import type { A2uiComponentProps } from "../../renderer/A2uiSurface";
 import { BUTTON_CLASS, BUTTON_TEXT_CLASS, sendXlargeAction } from "./ask";
+import type { LocalInstant } from "./time_zone";
 import type { ResolvedXlargeOptions } from "./context";
 
 /** What the article panel shows: its title and first non-empty paragraph. */
@@ -31,7 +32,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Reads a `help.article` answer. A refusal, a malformed record, a missing
  * title, or a first `paragraph` whose spans join to blank answers `null`.
  */
-export function articleFromAnswer(answer: unknown): AnsweredArticle | null {
+export function articleFromAnswer(answer: unknown, localInstant?: LocalInstant): AnsweredArticle | null {
   if (!isRecord(answer) || answer["refused"] === true) {
     return null;
   }
@@ -54,7 +55,7 @@ export function articleFromAnswer(answer: unknown): AnsweredArticle | null {
     let paragraph = "";
     for (const span of spans) {
       if (isRecord(span) && typeof span["text"] === "string") {
-        paragraph += span["text"];
+        paragraph += localInstant?.(span["text"]) ?? span["text"];
       }
     }
     return paragraph.trim().length > 0 ? { title, paragraph } : null;
@@ -86,7 +87,7 @@ export function FieldMark(props: FieldMarkProps): JSX.Element {
       return;
     }
     asking = undefined;
-    shown.set(articleFromAnswer(answer));
+    shown.set(articleFromAnswer(answer, props.options.localInstant));
   });
 
   const close = (): void => {
