@@ -22,12 +22,11 @@ import {
 import type { A2uiComponentRenderer } from "../../renderer/registry";
 import { extractChildNodes } from "../basic/layout_helpers";
 import { AskPanel, BUTTON_CLASS, BUTTON_TEXT_CLASS, sendXlargeActionWithAfter } from "./ask";
-import { FormDraftContext, createFormDraft, type ResolvedXlargeOptions } from "./context";
+import { FormDraftContext, checkFields, createFormDraft, type ResolvedXlargeOptions } from "./context";
 import { collectFieldSpecs } from "./Form";
 import {
   askStep,
   heldValues,
-  missingRequired,
   wizardStep,
 } from "./model";
 
@@ -60,28 +59,31 @@ export function createXlargeWizard(
     const asking = signal(false);
     const sending = signal(false);
 
-    /** Marks the required fields of `nodes` that hold nothing; true when none. */
-    const check = (nodes: readonly ComponentNode[]): boolean => {
-      const fields = nodes.flatMap((node) => collectFieldSpecs(node));
-      const missing = missingRequired(fields, draft.values());
-      if (missing.length === 0) {
-        return true;
+    const check = (nodes: readonly ComponentNode[]) =>
+      checkFields(draft, nodes.flatMap(collectFieldSpecs), options.requiredMessage);
+
+    const checkAll = () => {
+      const checked = check(pages());
+      if (checked) {
+        const fields = options.numberEdit ? checked.fields : collectFieldSpecs(props.node);
+        return heldValues(fields, checked.values);
       }
-      const errors: Record<string, string> = {};
-      for (const name of missing) {
-        errors[name] = options.requiredMessage;
+
+      const hasError = (node: ComponentNode) =>
+        collectFieldSpecs(node).some((field) => draft.errors()[field.name] !== undefined);
+      if (!current().some(hasError)) {
+        const first = pages().findIndex(hasError);
+        if (first >= 0) page.set(first);
       }
-      draft.errors.set(errors);
-      return false;
+      return undefined;
     };
 
-    const send = async (): Promise<void> => {
+    const send = async (held: Record<string, unknown>): Promise<void> => {
       const name = unwrapOptionalString(submitProp());
       if (name === undefined || sending()) {
         return;
       }
       const submitted = draft.values();
-      const held = heldValues(collectFieldSpecs(props.node), submitted);
       sending.set(true);
       try {
         await sendXlargeActionWithAfter(
@@ -104,26 +106,17 @@ export function createXlargeWizard(
       if (sending()) {
         return;
       }
-      const all = pages();
-      const step = wizardStep("next", shownPage(), all.length, check(current()));
-      if (!step.submit) {
+      if (!isLast()) {
+        const step = wizardStep("next", shownPage(), pages().length, check(current()) !== undefined);
         page.set(step.page);
         return;
       }
-      // Every page was checked on the way; check them all again before sending.
-      const firstIncomplete = all.findIndex(
-        (node) => missingRequired(collectFieldSpecs(node), draft.values()).length > 0,
-      );
-      if (firstIncomplete >= 0) {
-        page.set(firstIncomplete);
-        check([all[firstIncomplete]!]);
-        return;
-      }
-      draft.errors.set({});
+      const held = checkAll();
+      if (!held) return;
       const ask = askStep("press", confirmProp() === true);
       asking.set(ask.asking);
       if (ask.send) {
-        void send();
+        void send(held);
       }
     };
 
@@ -131,7 +124,10 @@ export function createXlargeWizard(
       const ask = askStep(which, true);
       asking.set(ask.asking);
       if (ask.send) {
-        void send();
+        const held = options.numberEdit
+          ? checkAll()
+          : heldValues(collectFieldSpecs(props.node), draft.values());
+        if (held) void send(held);
       }
     };
 

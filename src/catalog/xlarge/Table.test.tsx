@@ -101,6 +101,34 @@ describe("xlarge catalog Table", () => {
     expect(app.shows("id:s_tbl:root:empty")).toBe(true);
   });
 
+  test("a row that stays shows the new answer's values, with an id and without one", async () => {
+    const rows = (title: string, amount: string): unknown[] => [
+      { title, state: "won", amount, on: null },
+      { id: "r2", title: `${title} two`, state: "won", amount, on: null },
+    ];
+    const app = await open(
+      HARNESS,
+      harnessOptions(
+        surfaceMessages(
+          "s_tbl_again",
+          [{ id: "root", component: "Table", columns: COLUMNS, rows: { "@path": "/rows" } }],
+          { rows: rows("Last year", "10") },
+        ),
+        WORDS,
+      ),
+    );
+    expect(app.texts()).toContain("Last year two");
+    await app.host.send("a2ui.message", {
+      version: "1.0",
+      updateDataModel: { surfaceId: "s_tbl_again", path: "/rows", value: rows("This year", "25") },
+    });
+    expect(app.texts()).toEqual([
+      "Title", "State", "Amount", "On",
+      "This year", "Won", "25.00", "",
+      "This year two", "Won", "25.00", "",
+    ]);
+  });
+
   test("draws a column's range, unit, below line and tones", async () => {
     const app = await open(
       HARNESS,
@@ -547,4 +575,22 @@ describe("xlarge catalog Table", () => {
       { name: "screen:crm.deal", sourceComponentId: "table", context: { id: "d1" } },
     ]);
   });
+});
+
+test("a long table cell takes one line at 320 points even with large text", async () => {
+  const email = "accounts-payable.department@cobaltharbor.example";
+  for (const fontScale of [1, 2]) {
+    const app = await open(HARNESS, {
+      width: 320,
+      fontScale,
+      ...harnessOptions(surfaceMessages("list", [
+        { id: "root", component: "Table", rows: { "@path": "/rows" }, rowAction: "open",
+          columns: [{ field: "email", label: "Email", grow: true }] },
+      ], { rows: [{ id: "a", email }, { id: "b", email: "short" }] })),
+    });
+    const cell = "id:list:root:cell:id:";
+    expect(app.layout(cell + "a:email")!.height).toBe(app.layout(cell + "b:email")!.height);
+    expect(app.layout(cell + "a:email")!.clipped).toBe(false);
+    expect(app.accessibility("id:list:root:row:id:a")?.name).toBe(email);
+  }
 });
